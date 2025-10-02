@@ -1,0 +1,44 @@
+{
+  "name": "EBMC Prescription & Medication Notification System",
+  "short_name": "EBMC System",
+  "description": "Manage prescriptions and medication notifications",
+  "start_url": "/system.ebmc.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1a5ad7",
+  "scope": "/",
+  "orientation": "portrait-primary",
+  "categories": ["medical", "health", "productivity"],
+  "lang": "en-US",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "logo ebmc.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logo ebmc.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My Prescriptions",
+      "short_name": "Prescriptions",
+      "description": "View my prescriptions",
+      "url": "/system.ebmc.html#prescriptions",
+      "icons": [{ "src": "logo ebmc.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Admin Panel",
+      "short_name": "Admin",
+      "description": "Access admin panel",
+      "url": "/admin.ebmc.html",
+      "icons": [{ "src": "logo ebmc.png", "sizes": "96x96" }]
+    }
+  ]
+}

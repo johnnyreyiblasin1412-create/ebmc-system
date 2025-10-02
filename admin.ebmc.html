@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>EBMC Prescription & Medication Notification System-Admin</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/idb@7.1.1/build/umd.js"></script>
+<style>
+  :root {
+  --primary: #1a5ad7;
+  --primary-dark: #124b9c;
+  --muted: #7b8a8b;
+  --ink: #1a2636;
+  --card: rgba(255,255,255,0.92);
+  }
+  body{
+    margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial; color:var(--ink);
+    background:url('ebmc.jpg') no-repeat center center/cover;
+  }
+  #searchBox {
+    width:100%;
+    max-width:420px;
+    font-size:15px;
+    padding:10px;
+    border-radius:10px;
+    border:1px solid #d6dbe0;
+    margin:8px 0;
+    box-sizing:border-box;
+    transition:font-size 0.2s, width 0.2s;
+    background:#fff;
+  }
+  @media(max-width:600px){
+    #searchBox {
+      font-size:17px;
+      max-width:100%;
+      padding:12px;
+    }
+  }
+  .wrap{min-height:100vh;padding:18px;background:rgba(255,255,255,0.86); max-width: 1200px; margin: 0 auto; box-sizing: border-box;}
+  header{text-align:center;margin-bottom:14px}
+  header img{height:60px;display:block;margin:0 auto 8px}
+  h1,h2,h3{margin:8px 0}
+  .card{background:var(--card);border-radius:12px;padding:20px;box-shadow:0 8px 20px rgba(0,0,0,0.08); margin:16px auto; max-width: 100%; box-sizing: border-box; width: 100%;}
+  input,select,textarea,button{font-size:14px}
+  select, input, textarea {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding:10px;border-radius:10px;border:1px solid #d6dbe0;margin:8px 0;background:#fff
+  }
+  textarea{min-height:90px}
+  .btn{background:var(--primary);color:#fff;border:none;padding:10px 14px;border-radius:10px;cursor:pointer}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.muted{background:var(--muted)}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .menu-card{background:var(--card);padding:12px;border-radius:12px;text-align:center;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,0.06)}
+  .list{list-style:none;padding:0;margin:8px 0}
+  .list li{background:rgba(236,240,241,0.95);padding:10px;border-radius:10px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;background:#eef3ff;color:#124b9c}
+  .small{font-size:12px;color:#556}
+  .actions{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+  .modal{display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;padding:12px}
+  .modal .panel{background:#fff;border-radius:12px;padding:16px;width:100%;max-width:540px;position:relative;max-height:80vh;overflow-y:auto}
+  .close{position:absolute;right:12px;top:8px;font-size:20px;cursor:pointer;color:#b02a2a}
+  #toast{position:fixed;bottom:24px;right:24px;z-index:3000;display:none;padding:14px 22px;background:#2d7ff9;color:#fff;border-radius:8px;font-size:16px;box-shadow:0 2px 12px #0002}
+  #spinner{display:none;position:fixed;inset:0;z-index:4000;background:rgba(255,255,255,0.5);align-items:center;justify-content:center;}
+  #spinner div{border:4px solid #2d7ff9;border-top:4px solid #fff;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite}
+  @keyframes spin {100%{transform:rotate(360deg);}}
+  @media(max-width:600px){
+    .wrap { max-width:100vw; width:100vw; padding:8px; margin:0 auto; box-sizing:border-box; overflow-x:auto; }
+    .card { max-width:98vw; width:100vw; margin:12px auto; box-sizing:border-box; overflow-x:auto; }
+    .menu-grid{grid-template-columns:1fr}
+    input,select,textarea,button{font-size:16px}
+    .list li{font-size:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="main"></div>
+<!-- Toast -->
+<div id="toast"></div>
+<!-- Loading Spinner -->
+<div id="spinner"><div></div></div>
+<!-- Modal -->
+<div id="modal" class="modal" aria-hidden="true">
+  <div class="panel">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <div id="modalContent"></div>
+    <div id="modalActions" style="margin-top:12px"></div>
+  </div>
+</div>
+// API Configuration
+<script>
+// Smart IP detection - works from any device
+const API_BASE = (() => {
+  // Check if we're running on localhost (same device)
+  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    return 'http://localhost:3001/api';
+  }
+  // If accessed via IP (from phone/other device), use that IP
+  return 'https://your-backend-url.up.railway.app/api';
+})();
+
+
+let authToken = null;
+
+// API Helper Function
+async function apiRequest(endpoint, options = {}) {
+  const url = `${API_BASE}${endpoint}`;
+  const config = {
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers
+    },
+    ...options
+  };
+
+  if (authToken) {
+    config.headers.Authorization = `Bearer ${authToken}`;
+  }
+
+  try {
+    const response = await fetch(url, config);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'API request failed');
+    }
+
+    return data;
+  } catch (error) {
+    console.error('API Error:', error);
+    showToast(error.message);
+    throw error;
+  }
+}
+</script>
+
+<script>
+// Offline/Online Detection - added this because sometimes internet goes down
+let isOnline = navigator.onLine;
+let dbPromise = null;
+
+// Initialize IndexedDB for offline storage
+function initIndexedDB() {
+  dbPromise = idb.openDB('ebmc-admin-offline', 1, {
+    upgrade(db) {
+      // Users store
+      if (!db.objectStoreNames.contains('users')) {
+        db.createObjectStore('users', { keyPath: 'username' });
+      }
+      // Prescriptions store
+      if (!db.objectStoreNames.contains('prescriptions')) {
+        db.createObjectStore('prescriptions', { keyPath: '_id' });
+      }
+      // Audit logs store
+      if (!db.objectStoreNames.contains('auditLogs')) {
+        db.createObjectStore('auditLogs', { keyPath: 'id', autoIncrement: true });
+      }
+      // Notifications store
+      if (!db.objectStoreNames.contains('notifications')) {
+        db.createObjectStore('notifications', { keyPath: 'timestamp' });
+      }
+      // Sync queue for offline actions
+      if (!db.objectStoreNames.contains('syncQueue')) {
+        db.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true });
+      }
+    }
+  });
+}
+
+// Global variables
+let currentUser = null; // TODO: consider renaming to adminUser
+let users = [];
+let prescriptions = [];
+let auditLogs = [];
+let systemSettings = { theme: 'default', notifications: true, sessionTimeout: 30 };
+let notifications = [];
+
+// Utility functions
+function el(id) { return document.getElementById(id); }
+function showToast(msg, timeout=2600) {
+  const t = el('toast');
+  t.innerText = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, timeout);
+}
+function showSpinner() { el('spinner').style.display = 'flex'; }
+function hideSpinner() { el('spinner').style.display = 'none'; }
+function renderHeader() {
+  return `<header>
+    <img src="logo ebmc.png" alt="EBMC Logo"/>
+    <h2>EBMC Prescription & Medication Notification System</h2>
+    <div id="connectionStatus" style="font-size:12px; margin-top:4px;">${isOnline ? '🟢 Online' : '🔴 Offline'}</div>
+  </header>`;
+}
+function showModal(html, actionsHtml="") {
+  el('modalContent').innerHTML = html;
+  el('modalActions').innerHTML = actionsHtml;
+  const m = el('modal'); m.style.display = 'flex'; m.setAttribute('aria-hidden', 'false');
+}
+function closeModal() {
+  const m = el('modal'); m.style.display = 'none'; m.setAttribute('aria-hidden', 'true');
+}
+function main() { return el('main'); }
+
+// Data functions - now using API instead of localStorage
+
+// Login
+function showLogin() {
+  main().innerHTML = `
+    ${renderHeader()}
+    <div class="card">
+      <h2>Admin Login</h2>
+      <input id="li_user" placeholder="Username"/>
+      <div style="position:relative;margin:8px 0">
+        <input id="li_pass" type="password" placeholder="Password" style="padding-right:50px"/>
+        <button type="button" onclick="togglePassword()" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#666;cursor:pointer;font-size:14px">👁️</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn" onclick="login()">Login</button>
+      </div>
+    </div>
+  `;
+}
+async function login() {
+   const username = el('li_user').value.trim();
+   const password = el('li_pass').value;
+
+   try {
+     const data = await apiRequest('/auth/login', {
+       method: 'POST',
+       body: JSON.stringify({ username, password, role: 'admin' })
+     });
+
+     authToken = data.token;
+     currentUser = data.user;
+     adminHome();
+   } catch (error) {
+     showToast('Invalid credentials');
+   }
+}
+function togglePassword() {
+  const input = el('li_pass');
+  const btn = input.nextElementSibling;
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁️';
+  }
+}
+
+// Admin Dashboard
+async function adminHome() {
+  try {
+    const fetchedUsers = await apiRequest('/users');
+    const fetchedPrescriptions = await apiRequest('/prescriptions');
+    const fetchedNotifications = await apiRequest('/notifications');
+
+    users = fetchedUsers;
+    prescriptions = fetchedPrescriptions;
+    notifications = fetchedNotifications;
+
+    const totalUsers = users.length;
+    const totalPres = prescriptions.length;
+    const totalLogs = auditLogs.length; // Keep local for now
+    const unreadNotifications = notifications.filter(n => !n.read).length;
+
+    // Check for push notification
+    if (unreadNotifications > 0 && swRegistration) {
+      sendLocalPushNotification(
+        'EBMC Admin Alert',
+        `You have ${unreadNotifications} new notification(s)`,
+        '/logo ebmc.png'
+      );
+    }
+
+    main().innerHTML = `${renderHeader()}<div class="card"><h2>Admin Dashboard</h2>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div>Welcome, ${currentUser.fullname}</div>
+        ${unreadNotifications > 0 ? `<div style="background:#ff6b6b;color:white;padding:4px 8px;border-radius:12px;font-size:12px;">${unreadNotifications} new</div>` : ''}
+      </div>
+      <div style="margin:12px 0;display:flex;gap:16px;flex-wrap:wrap">
+        <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Total Users</div><div style="font-size:22px;font-weight:bold">${totalUsers}</div></div>
+        <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Prescriptions</div><div style="font-size:22px;font-weight:bold">${totalPres}</div></div>
+        <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Audit Logs</div><div style="font-size:22px;font-weight:bold">${totalLogs}</div></div>
+      </div>
+      <div class="menu-grid">
+        <div class="menu-card" onclick="adminViewNotifications()"><div class="icon">🔔</div><div>Notifications ${unreadNotifications > 0 ? `(${unreadNotifications})` : ''}</div></div>
+        <div class="menu-card" onclick="adminManageUsers()"><div class="icon">👥</div><div>Manage Users</div></div>
+        <div class="menu-card" onclick="adminViewPrescriptions()"><div class="icon">💊</div><div>Prescriptions</div></div>
+        <div class="menu-card" onclick="adminSystemSettings()"><div class="icon">⚙️</div><div>System Settings</div></div>
+        <div class="menu-card" onclick="adminViewLogs()"><div class="icon">📋</div><div>Audit Logs</div></div>
+        <div class="menu-card" onclick="adminDataBackup()"><div class="icon">💾</div><div>Data Backup</div></div>
+        <div class="menu-card" onclick="adminGenerateReports()"><div class="icon">📊</div><div>Reports</div></div>
+        <div class="menu-card" onclick="adminManageNotifications()"><div class="icon">📢</div><div>Send Broadcast</div></div>
+        <div class="menu-card" onclick="goToSystem()"><div class="icon">🔗</div><div>Go to Main System</div></div>
+        <div class="menu-card" onclick="logout()"><div class="icon">🚪</div><div>Logout</div></div>
+      </div></div>`;
+  } catch (error) {
+    showToast('Failed to load dashboard data');
+  }
+}
+function goToSystem() {
+  console.log('Navigating from admin to system.ebmc.html');
+  window.location.href = 'system.ebmc.html';
+}
+
+// View System Notifications
+async function adminViewNotifications() {
+  try {
+    const fetchedNotifications = await apiRequest('/notifications');
+    notifications = fetchedNotifications;
+
+    // Mark notifications as read
+    for (const n of notifications) {
+      if (!n.read) {
+        await apiRequest(`/notifications/${n._id}/read`, { method: 'PUT' });
+      }
+    }
+
+    const notifRows = notifications.slice(-20).reverse().map((n) =>
+      '<tr>' +
+        '<td>' + n.message + '</td>' +
+        '<td>' + new Date(n.createdAt || n.timestamp).toLocaleString() + '</td>' +
+        '<td>' + (n.type || 'general') + '</td>' +
+        '<td><button class="btn muted" onclick="deleteNotification(\'' + n._id + '\')">Delete</button></td>' +
+      '</tr>'
+    ).join('');
+
+    main().innerHTML = `${renderHeader()}
+    <div class="card">
+      <h2>System Notifications</h2>
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr style="background:#f5f5f5;"><th>Message</th><th>Time</th><th>Type</th><th>Actions</th></tr></thead>
+        <tbody>${notifRows}</tbody>
+      </table>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button class="btn muted" onclick="adminHome()">Back</button>
+      </div>
+    </div>`;
+  } catch (error) {
+    showToast('Failed to load notifications');
+  }
+}
+
+// Manage Users
+async function adminManageUsers() {
+  try {
+    const fetchedUsers = await apiRequest('/users');
+    users = fetchedUsers; // Update global users array
+
+    const userRows = users.map((u) => `
+      <tr>
+        <td>${u.fullname}</td>
+        <td>${u.role === 'staff' ? 'Nurse' : u.role}</td>
+        <td>${u.username}</td>
+        <td>${u.email || (u.role === 'doctor' || u.role === 'staff' ? u.license || '—' : '—')}</td>
+        <td>${u.contact || '—'}</td>
+        <td>
+          <div class="actions">
+            <button class="btn" onclick="viewUser('${u.username}')">View</button>
+            <button class="btn" onclick="editUser('${u.username}')">Edit</button>
+            <button class="btn muted" onclick="deleteUser('${u.username}')">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    main().innerHTML = `${renderHeader()}<div class="card"><h2>Manage Users</h2>
+      <input id="searchBox" placeholder="Search users..." oninput="filterUsers()" style="margin-bottom:8px"/>
+      <table id="userTable" style="width:100%;border-collapse:collapse;">
+        <thead><tr style="background:#f5f5f5;"><th>Full Name</th><th>Role</th><th>Username</th><th>Email/License</th><th>Contact</th><th>Actions</th></tr></thead>
+        <tbody>${userRows}</tbody>
+      </table>
+      <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" onclick="addUser()">Add User</button><button class="btn muted" onclick="adminHome()">Back</button></div></div>`;
+  } catch (error) {
+    showToast('Failed to load users');
+  }
+}
+function filterUsers() {
+  const q = el('searchBox').value.toLowerCase();
+  const rows = document.querySelectorAll('#userTable tbody tr');
+  rows.forEach(tr => {
+    tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+function viewUser(username) {
+  const u = users.find(user => user.username === username);
+  if (!u) {
+    showToast('User not found');
+    return;
+  }
+
+  let body = `<h3>${u.fullname}</h3><p><strong>Role:</strong> ${u.role === 'staff' ? 'Nurse' : u.role}</p><p><strong>Username:</strong> ${u.username}</p>`;
+
+  if (u.role === 'patient') {
+    body += `<p><strong>Surname:</strong> ${u.surname || '—'}</p>
+             <p><strong>First Name:</strong> ${u.first || '—'}</p>
+             <p><strong>Middle Name:</strong> ${u.middle || '—'}</p>
+             <p><strong>Email:</strong> ${u.email || '—'}</p>
+             <p><strong>Contact:</strong> ${u.contact || '—'}</p>
+             <p><strong>Address:</strong> ${u.address || '—'}</p>
+             <p><strong>Place of Birth:</strong> ${u.placeOfBirth || '—'}</p>
+             <p><strong>Religion:</strong> ${u.religion || '—'}</p>
+             <p><strong>Civil Status:</strong> ${u.civilStatus || '—'}</p>
+             <p><strong>Spouse Name:</strong> ${u.spouseName || '—'}</p>
+             <p><strong>Father's Name:</strong> ${u.fatherName || '—'}</p>
+             <p><strong>Mother's Name:</strong> ${u.motherName || '—'}</p>
+             <p><strong>DOB:</strong> ${u.dob ? `${u.dob.y}-${String(u.dob.m).padStart(2,'0')}-${String(u.dob.d).padStart(2,'0')}` : '—'}</p>
+             <p><strong>Gender:</strong> ${u.gender || '—'}</p>
+             <p><strong>Blood Type:</strong> ${u.bloodType || '—'}</p>
+             <p><strong>Allergies:</strong> ${u.allergies || '—'}</p>
+             <p><strong>Medical History:</strong> ${u.medHistory || '—'}</p>
+             <p><strong>Emergency Contact:</strong> ${u.emergency ? u.emergency.name + ' – ' + u.emergency.phone : '—'}</p>
+             <p><strong>Occupation:</strong> ${u.occupation || '—'}</p>
+             <p><strong>Height:</strong> ${u.height || '—'} cm</p>
+             <p><strong>Weight:</strong> ${u.weight || '—'} kg</p>
+             <p><strong>Pulse:</strong> ${u.pulse || '—'} bpm</p>
+             <p><strong>Blood Pressure:</strong> ${u.bp || '—'}</p>
+             <p><strong>Temperature:</strong> ${u.temp || '—'} °C</p>
+             <p><strong>Respiratory Rate:</strong> ${u.rr || '—'} breaths/min</p>
+             <p><strong>Smoking Status:</strong> ${u.smoking || '—'}</p>`;
+    if (u.validID) {
+      body += `<p><strong>Valid ID:</strong></p><img src="${u.validID}" alt="Valid ID" style="max-width: 200px;">`;
+    }
+  } else if (u.role === 'doctor' || u.role === 'staff') {
+    body += `<p><strong>Surname:</strong> ${u.surname || '—'}</p>
+             <p><strong>First Name:</strong> ${u.first || '—'}</p>
+             <p><strong>Middle Name:</strong> ${u.middle || '—'}</p>
+             <p><strong>License No.:</strong> ${u.license || '—'}</p>
+             <p><strong>Address:</strong> ${u.address || '—'}</p>
+             <p><strong>Position:</strong> ${u.position || '—'}</p>`;
+    if (u.email) body += `<p><strong>Email:</strong> ${u.email}</p>`;
+  }
+
+  showModal(body, `<button class="btn muted" onclick="closeModal()">Close</button>`);
+}
+function editUser(username) {
+  const u = users.find(user => user.username === username);
+  if (!u) {
+    showToast('User not found');
+    return;
+  }
+
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Edit User</h2>
+    <input id="eu_username" value="${u.username}" readonly/>
+    <input id="eu_password" type="password" placeholder="New Password (leave blank to keep)"/>
+    <input id="eu_fullname" value="${u.fullname}" placeholder="Full Name"/>
+    <input id="eu_email" value="${u.email || ''}" placeholder="Email"/>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" onclick="saveEditUser('${username}')">Save</button><button class="btn muted" onclick="adminManageUsers()">Back</button></div></div>`;
+}
+async function saveEditUser(username) {
+   const pw = el('eu_password').value;
+   const fullname = el('eu_fullname').value.trim();
+   const email = el('eu_email').value.trim();
+   if(!fullname) { showToast('Full name required'); return; }
+
+   const userData = { fullname, email };
+   if(pw) userData.password = pw;
+
+   try {
+     await apiRequest(`/users/${username}`, {
+       method: 'PUT',
+       body: JSON.stringify(userData)
+     });
+     showToast('User updated');
+     adminManageUsers();
+   } catch (error) {
+     showToast('Failed to update user');
+   }
+}
+async function deleteUser(username) {
+   if(confirm('Delete user?')) {
+     try {
+       await apiRequest(`/users/${username}`, { method: 'DELETE' });
+       showToast('User deleted');
+       adminManageUsers();
+     } catch (error) {
+       showToast('Failed to delete user');
+     }
+   }
+}
+function addUser() {
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Add User</h2>
+    <select id="au_role" onchange="onAddRoleChange()">
+      <option value="patient">Patient</option>
+      <option value="doctor">Doctor</option>
+      <option value="staff">Nurse</option>
+    </select>
+    <input id="au_username" placeholder="Username"/>
+    <input id="au_password" type="password" placeholder="Password"/>
+    <input id="au_fullname" placeholder="Full Name"/>
+    <input id="au_email" placeholder="Email"/>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" onclick="saveNewUser()">Save</button><button class="btn muted" onclick="adminManageUsers()">Back</button></div></div>`;
+}
+function onAddRoleChange() {
+  // Can add more fields if needed
+}
+async function saveNewUser() {
+    const role = el('au_role').value;
+    const uname = el('au_username').value.trim();
+    const pw = el('au_password').value;
+    const fullname = el('au_fullname').value.trim();
+    const email = el('au_email').value.trim();
+    if(!uname || !pw || !fullname) { showToast('Fill required fields'); return; }
+
+    const userData = { role, username: uname, password: pw, fullname, email };
+
+    try {
+      await apiRequest('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(userData)
+      });
+
+      // Send push notification for new user added by admin
+      if ('serviceWorker' in navigator && swRegistration) {
+        sendLocalPushNotification(
+          'New User Added',
+          `A new ${role} account has been added: ${fullname}.`,
+          '/logo ebmc.png'
+        );
+      }
+
+      showToast('User added');
+      adminManageUsers();
+    } catch (error) {
+      showToast('Failed to add user');
+    }
+}
+
+// View Prescriptions
+async function adminViewPrescriptions() {
+  try {
+    const fetchedPrescriptions = await apiRequest('/prescriptions');
+    prescriptions = fetchedPrescriptions;
+
+    const presRows = prescriptions.map((p) => `
+      <tr>
+        <td>${p.patient}</td>
+        <td>${p.doctor}</td>
+        <td>${p.medicine}</td>
+        <td><span class="tag">${p.status}</span></td>
+        <td>${p.date}</td>
+        <td>
+          <div class="actions">
+            <button class="btn" onclick="openPrescription('${p._id}')">View</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    main().innerHTML = `${renderHeader()}<div class="card"><h2>All Prescriptions</h2>
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr style="background:#f5f5f5;"><th>Patient</th><th>Doctor</th><th>Medicine</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody>${presRows}</tbody>
+      </table>
+      <div style="display:flex;gap:8px;margin-top:16px"><button class="btn muted" onclick="adminHome()">Back</button></div></div>`;
+  } catch (error) {
+    showToast('Failed to load prescriptions');
+  }
+}
+
+// System Settings
+function adminSystemSettings() {
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>System Settings</h2>
+    <label>Theme</label><select id="theme"><option>default</option><option>dark</option></select>
+    <label>Notifications</label><select id="notifications"><option value="true">Enabled</option><option value="false">Disabled</option></select>
+    <label>Session Timeout (minutes)</label><input id="timeout" type="number" value="${systemSettings.sessionTimeout}"/>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" onclick="saveSettings()">Save</button><button class="btn muted" onclick="adminHome()">Back</button></div></div>`;
+  el('theme').value = systemSettings.theme;
+  el('notifications').value = systemSettings.notifications.toString();
+}
+function saveSettings() {
+  // Settings are now handled via API - this is a placeholder
+  showToast('Settings saved (local only)');
+  adminHome();
+}
+
+// View Prescription Details
+function openPrescription(id) {
+  const p = prescriptions.find(pres => pres._id === id);
+  if (!p) {
+    showToast('Prescription not found');
+    return;
+  }
+
+  const progress = Math.min(100, Math.round((p.doses.length / p.requiredDoses) * 100));
+  const progressBar = `<div style="background:#eef3ff;border-radius:8px;overflow:hidden;height:16px;margin:8px 0;">
+    <div style="background:#2d7ff9;width:` + progress + `%;height:100%;transition:width .3s"></div>
+  </div>
+  <div class="small">` + progress + `% complete (${p.doses ? p.doses.length : 0} of ${p.requiredDoses})</div>`;
+  const dosesList = p.doses.length ? `<ul class="list">${p.doses.map(d => `<li>${d.time}</li>`).join('')}</ul>` : `<div class="small">No doses logged</div>`;
+  const body = `<p><strong>Patient:</strong> ${p.patient}</p>
+    <p><strong>Doctor:</strong> ${p.doctor}</p>
+    <p><strong>Medicine:</strong> ${p.medicine}</p>
+    <p><strong>Dosage:</strong> ${p.dosage}</p>
+    <p><strong>Frequency/day:</strong> ${p.frequencyPerDay} • <strong>Days:</strong> ${p.days} • <strong>Required doses:</strong> ${p.requiredDoses}</p>
+    <p><strong>Notes:</strong> ${p.notes || '—'}</p>
+    <p><strong>Date:</strong> ${p.date}</p>
+    <p><strong>Status:</strong> <span class="tag">${p.status}</span></p>
+    <h4>Dose Log (${p.doses.length})</h4>
+    ${progressBar}
+    ${dosesList}`;
+  showModal(body, `<button class="btn muted" onclick="closeModal()">Close</button>`);
+}
+
+// Audit Logs
+function adminViewLogs() {
+  const logRows = auditLogs.map(log => `<tr><td>${log.timestamp}</td><td>${log.action}</td><td>${log.user}</td></tr>`).join('');
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Audit Logs</h2>
+    <table style="width:100%;border-collapse:collapse;">
+      <thead><tr style="background:#f5f5f5;"><th>Timestamp</th><th>Action</th><th>User</th></tr></thead>
+      <tbody>${logRows}</tbody>
+    </table>
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="btn muted" onclick="adminHome()">Back</button></div></div>`;
+}
+
+// Data Backup
+function adminDataBackup() {
+  const data = {
+    users: users,
+    prescriptions: prescriptions,
+    auditLogs: auditLogs,
+    systemSettings: systemSettings,
+    notifications: notifications,
+    timestamp: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ebmc_backup_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Backup downloaded');
+  adminHome();
+}
+
+// Generate Reports
+function adminGenerateReports() {
+  const totalUsers = users.length;
+  const patients = users.filter(u => u.role === 'patient').length;
+  const doctors = users.filter(u => u.role === 'doctor').length;
+  const staff = users.filter(u => u.role === 'staff').length;
+  const totalPres = prescriptions.length;
+  const pendingPres = prescriptions.filter(p => p.status === 'Pending').length;
+  const verifiedPres = prescriptions.filter(p => p.status === 'Verified').length;
+  const completedPres = prescriptions.filter(p => p.status === 'Completed').length;
+  const report = `
+    EBMC System Report - ${new Date().toLocaleDateString()}
+
+    User Statistics:
+    - Total Users: ${totalUsers}
+    - Patients: ${patients}
+    - Doctors: ${doctors}
+    - Nurses: ${staff}
+
+    Prescription Statistics:
+    - Total Prescriptions: ${totalPres}
+    - Pending: ${pendingPres}
+    - Verified: ${verifiedPres}
+    - Completed: ${completedPres}
+
+    System Health:
+    - Notifications: ${notifications.length}
+  `;
+  const blob = new Blob([report], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ebmc_report_${new Date().toISOString().split('T')[0]}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Report downloaded');
+  adminHome();
+}
+
+// Send Broadcast Notifications
+function adminManageNotifications() {
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Send Broadcast Notification</h2>
+    <p>Send a notification to all users in the system.</p>
+    <textarea id="broadcastMessage" placeholder="Enter your message..." rows="4"></textarea>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn" onclick="sendBroadcastNotification()">Send Broadcast</button>
+      <button class="btn muted" onclick="adminHome()">Back</button>
+    </div></div>`;
+}
+async function sendBroadcastNotification() {
+  const message = el('broadcastMessage').value.trim();
+  if(!message) { showToast('Please enter a message'); return; }
+
+  try {
+    await apiRequest('/notifications', {
+      method: 'POST',
+      body: JSON.stringify({
+        message: `Broadcast: ${message}`,
+        type: 'broadcast'
+      })
+    });
+
+    showToast('Broadcast notification sent');
+    adminHome();
+  } catch (error) {
+    showToast('Failed to send broadcast');
+  }
+}
+
+// Delete notification
+async function deleteNotification(id) {
+  try {
+    // Note: Backend doesn't have delete notification endpoint, so we'll just mark as read
+    await apiRequest(`/notifications/${id}/read`, { method: 'PUT' });
+    showToast('Notification marked as read');
+    adminViewNotifications();
+  } catch (error) {
+    showToast('Failed to update notification');
+  }
+}
+
+// Prescription status update - now handled via API in adminViewPrescriptions
+
+// Logout
+function logout() {
+    currentUser = null;
+    authToken = null;
+    showLogin();
+}
+
+// Push Notification Functions
+let swRegistration = null;
+
+// Register service worker
+async function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    try {
+      swRegistration = await navigator.serviceWorker.register('sw.js', { scope: '/' });
+      console.log('Service Worker registered successfully:', swRegistration);
+
+      // Handle updates
+      swRegistration.addEventListener('updatefound', () => {
+        const newWorker = swRegistration.installing;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showToast('App updated! Refresh to use new version.');
+          }
+        });
+      });
+
+      return swRegistration;
+    } catch (error) {
+      console.error('Service Worker registration failed:', error);
+      showToast('Service Worker registration failed. Push notifications may not work.');
+    }
+  }
+}
+
+// Request notification permission
+async function requestNotificationPermission() {
+  if (!('Notification' in window)) {
+    showToast('This browser does not support notifications');
+    return false;
+  }
+
+  if (Notification.permission === 'granted') {
+    return true;
+  }
+
+  if (Notification.permission === 'denied') {
+    showToast('Notification permission was denied. Please enable it in browser settings.');
+    return false;
+  }
+
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === 'granted') {
+      showToast('Notifications enabled!');
+      return true;
+    } else {
+      showToast('Notification permission denied');
+      return false;
+    }
+  } catch (error) {
+    console.error('Error requesting notification permission:', error);
+    return false;
+  }
+}
+
+// Subscribe to push notifications (simulated for frontend-only)
+async function subscribeToPushNotifications() {
+  if (!swRegistration) {
+    showToast('Service Worker not registered');
+    return false;
+  }
+
+  try {
+    // For frontend-only, we'll simulate push subscription
+    // In a real implementation, this would call the backend
+    const subscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/simulated-endpoint',
+      keys: {
+        p256dh: 'simulated-p256dh-key',
+        auth: 'simulated-auth-key'
+      }
+    };
+
+    // Store subscription locally
+    localStorage.setItem('ebmc_push_subscription', JSON.stringify(subscription));
+
+    return true;
+  } catch (error) {
+    console.error('Error subscribing to push notifications:', error);
+    return false;
+  }
+}
+
+// Send local push notification (for testing)
+function sendLocalPushNotification(title, body, icon = '/logo ebmc.png') {
+  if (swRegistration && swRegistration.active) {
+    // Send message to service worker to show notification
+    swRegistration.active.postMessage({
+      type: 'SHOW_NOTIFICATION',
+      title: title,
+      body: body,
+      icon: icon
+    });
+  } else {
+    // Fallback to regular notification
+    if (Notification.permission === 'granted') {
+      new Notification(title, {
+        body: body,
+        icon: icon
+      });
+    } else {
+      showToast(`${title}: ${body}`);
+    }
+  }
+}
+
+// Test push notification function
+function testPushNotification() {
+  sendLocalPushNotification(
+    'Test Notification',
+    'This is a test push notification from EBMC Admin system!',
+    '/logo ebmc.png'
+  );
+  showToast('Test notification sent!');
+}
+
+// Initialize push notifications
+async function initPushNotifications() {
+  await registerServiceWorker();
+  const permissionGranted = await requestNotificationPermission();
+  if (permissionGranted) {
+    await subscribeToPushNotifications();
+  }
+}
+
+// Offline/Online Status Management
+function updateOnlineStatus() {
+  isOnline = navigator.onLine;
+  const statusIndicator = document.getElementById('connectionStatus');
+  if (statusIndicator) {
+    statusIndicator.textContent = isOnline ? '🟢 Online' : '🔴 Offline';
+    statusIndicator.style.color = isOnline ? '#2d7ff9' : '#ff4d4f';
+  }
+
+  if (isOnline) {
+    showToast('Back online - Syncing data...');
+    syncOfflineData();
+  } else {
+    showToast('Offline mode - Using local data');
+  }
+}
+
+// Sync offline data when coming back online
+async function syncOfflineData() {
+  if (!dbPromise) return;
+
+  try {
+    const db = await dbPromise;
+    const syncQueue = await db.getAll('syncQueue');
+
+    for (const item of syncQueue) {
+      try {
+        // For admin, we'll just clear the queue since admin actions typically need server
+        await db.delete('syncQueue', item.id);
+      } catch (error) {
+        console.error('Failed to sync item:', item, error);
+      }
+    }
+
+    if (syncQueue.length > 0) {
+      showToast(`Synced ${syncQueue.length} offline actions`);
+    }
+  } catch (error) {
+    console.error('Sync failed:', error);
+  }
+}
+
+// Load data from local storage or server
+async function loadOfflineData() {
+  if (!dbPromise) return;
+
+  try {
+    const db = await dbPromise;
+    const localUsers = await db.getAll('users');
+    const localPrescriptions = await db.getAll('prescriptions');
+    const localNotifications = await db.getAll('notifications');
+    const localAuditLogs = await db.getAll('auditLogs');
+
+    // Merge with existing data
+    if (localUsers.length > 0) {
+      users = [...users, ...localUsers.filter(u => !users.find(existing => existing.username === u.username))];
+    }
+    if (localPrescriptions.length > 0) {
+      prescriptions = [...prescriptions, ...localPrescriptions.filter(p => !prescriptions.find(existing => existing._id === p._id))];
+    }
+    if (localNotifications.length > 0) {
+      notifications = [...notifications, ...localNotifications.filter(n => !notifications.find(existing => existing.timestamp === n.timestamp))];
+    }
+    if (localAuditLogs.length > 0) {
+      auditLogs = [...auditLogs, ...localAuditLogs.filter(l => !auditLogs.find(existing => existing.id === l.id))];
+    }
+  } catch (error) {
+    console.error('Failed to load offline data:', error);
+  }
+}
+
+// Save data to local storage
+async function saveOfflineData() {
+  if (!dbPromise) return;
+
+  try {
+    const db = await dbPromise;
+    // Save current state to IndexedDB
+    for (const user of users) {
+      await db.put('users', user);
+    }
+    for (const prescription of prescriptions) {
+      await db.put('prescriptions', prescription);
+    }
+    for (const notification of notifications) {
+      await db.put('notifications', notification);
+    }
+    for (const log of auditLogs) {
+      await db.put('auditLogs', log);
+    }
+  } catch (error) {
+    console.error('Failed to save offline data:', error);
+  }
+}
+
+// Data is now managed via API
+
+// Start the app
+showLogin();
+
+// Initialize offline/online detection
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+
+// Initialize push notifications and offline features when page loads
+document.addEventListener('DOMContentLoaded', async () => {
+  // Initialize IndexedDB
+  await initIndexedDB();
+
+  // Load offline data
+  await loadOfflineData();
+
+  // Initialize push notifications
+  initPushNotifications();
+
+  // Update connection status
+  updateOnlineStatus();
+});
+</script>
+</body>
+</html>

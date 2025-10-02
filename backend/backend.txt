@@ -1,0 +1,19 @@
+backend 
+
+C:\Users\User\Documents\backend> npm start
+C:\Program Files\MongoDB\Server\8.2\bin> mongod
+
+http://192.168.1.4:3001/system.ebmc.html
+http://192.168.1.4:3001/admin.ebmc.html
+
+
+
+Step 1: Prepare Your Computer
+Install MongoDB (if not already installed):
+
+Download from mongodb.com and install it.
+Start MongoDB (usually via services or command line).
+Set Up the Server:
+
+Sender ID: 465548003853
+Project ID: ebmc-system

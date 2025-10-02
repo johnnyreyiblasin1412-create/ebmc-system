@@ -1,0 +1,2375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>EBMC Prescription & Medication Notification System</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<!-- Firebase SDK for FCM -->
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js';
+  import { getMessaging, getToken, onMessage } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging.js';
+
+  // Firebase configuration (replace with your actual config)
+  const firebaseConfig = {
+    apiKey: "your-api-key",
+    authDomain: "your-project.firebaseapp.com",
+    projectId: "ebmc-system-demo",
+    storageBucket: "your-project.appspot.com",
+    messagingSenderId: "123456789",
+    appId: "your-app-id"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const messaging = getMessaging(app);
+
+  // Make messaging available globally
+  window.firebaseMessaging = messaging;
+  window.getToken = getToken;
+  window.onMessage = onMessage;
+</script>
+<style>
+  :root {
+  --primary: #1a5ad7;
+  --primary-dark: #124b9c;
+  --muted: #7b8a8b;
+  --ink: #1a2636;
+  --card: rgba(255,255,255,0.92);
+}
+  body{
+    margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial; color:var(--ink);
+    background:url('ebmc.jpg') no-repeat center center/cover;
+}
+#searchBox {
+  width:100%;
+  max-width:420px;
+  font-size:15px;
+  padding:10px;
+  border-radius:10px;
+  border:1px solid #d6dbe0;
+  margin:8px 0;
+  box-sizing:border-box;
+  transition:font-size 0.2s, width 0.2s;
+  background:#fff;
+}
+@media(max-width:600px){
+  #searchBox {
+    font-size:17px;
+    max-width:100%;
+    padding:12px;
+  }
+}
+  .wrap{min-height:100vh;padding:18px;background:rgba(255,255,255,0.86); max-width: 900px; margin: 0 auto; box-sizing: border-box;}
+  header{text-align:center;margin-bottom:14px}
+  header img{height:60px;display:block;margin:0 auto 8px}
+  h1,h2,h3{margin:8px 0}
+  .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 8px 20px rgba(0,0,0,0.08); margin:16px auto; max-width: 480px; box-sizing: border-box; width: 100%;}
+  input,select,textarea,button{font-size:14px}
+  select, input, textarea {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding:10px;border-radius:10px;border:1px solid #d6dbe0;margin:8px 0;background:#fff
+  }
+  textarea{min-height:90px}
+  .btn{background:var(--primary);color:#fff;border:none;padding:10px 14px;border-radius:10px;cursor:pointer}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.muted{background:var(--muted)}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .menu-card{background:var(--card);padding:12px;border-radius:12px;text-align:center;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,0.06)}
+  .list{list-style:none;padding:0;margin:8px 0}
+  .list li{background:rgba(236,240,241,0.95);padding:10px;border-radius:10px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;background:#eef3ff;color:#124b9c}
+  .small{font-size:12px;color:#556}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .modal{display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;padding:12px}
+  .modal .panel{background:#fff;border-radius:12px;padding:16px;width:100%;max-width:540px;position:relative}
+  .close{position:absolute;right:12px;top:8px;font-size:20px;cursor:pointer;color:#b02a2a}
+  #toast{position:fixed;bottom:24px;right:24px;z-index:3000;display:none;padding:14px 22px;background:#2d7ff9;color:#fff;border-radius:8px;font-size:16px;box-shadow:0 2px 12px #0002}
+  #spinner{display:none;position:fixed;inset:0;z-index:4000;background:rgba(255,255,255,0.5);align-items:center;justify-content:center;}
+  #spinner div{border:4px solid #2d7ff9;border-top:4px solid #fff;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite}
+  @keyframes spin {100%{transform:rotate(360deg);}}
+  @media(max-width:600px){
+    .wrap { max-width:100vw; width:100vw; padding:8px; margin:0 auto; box-sizing:border-box; overflow-x:auto; }
+    .card { max-width:98vw; width:100vw; margin:12px auto; box-sizing:border-box; overflow-x:auto; }
+    .menu-grid{grid-template-columns:1fr}
+    input,select,textarea,button{font-size:16px}
+    .list li{font-size:14px}
+  }
+  /* Add License/I.D. field for doctors and staff */
+  input.license-id, select.license-id {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="main"></div>
+<!-- Toast -->
+<div id="toast"></div>
+<!-- Loading Spinner -->
+<div id="spinner"><div></div></div>
+<!-- Modal -->
+<div id="modal" class="modal" aria-hidden="true">
+  <div class="panel">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <div id="modalContent"></div>
+    <div id="modalActions" style="margin-top:12px"></div>
+  </div>
+</div>
+<script>
+// API Configuration - this is where we set up the backend connection
+const API_BASE = 'https://your-backend-url.up.railway.app/api';
+
+let authToken = null;
+
+// Offline/Online Detection - I added this for when internet is down
+let isOnline = navigator.onLine;
+
+// Mobile swipe gesture navigation variables
+let touchStartX = null;
+let touchEndX = null;
+function handleTouchStart(e) {
+  if (e.touches && e.touches.length === 1) {
+    touchStartX = e.touches[0].clientX;
+  }
+}
+function handleTouchEnd(e) {
+  if (touchStartX === null) return;
+  touchEndX = (e.changedTouches && e.changedTouches[0].clientX) || null;
+  if (touchEndX !== null) {
+    const dx = touchEndX - touchStartX;
+    if (Math.abs(dx) > 60) {
+      if (dx > 0) {
+        // Swipe right: go back
+        swipeBack();
+      } else {
+        // Swipe left: go forward
+        swipeForward();
+      }
+    }
+  }
+  touchStartX = null;
+  touchEndX = null;
+}
+// Password visibility toggle - eye icon stuff
+function togglePassword(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const eyeIcon = btn.querySelector('svg');
+  if (input.type === 'password') {
+    input.type = 'text';
+    eyeIcon.innerHTML = ''; // Show open eye
+  } else {
+    input.type = 'password';
+    eyeIcon.innerHTML = ''; // Show closed eye
+  }
+}
+
+
+function swipeBack() {
+  if (currentUser) {
+    if (currentUser.role === 'patient') patientHome();
+    if (currentUser.role === 'doctor') doctorHome();
+    if (currentUser.role === 'staff') staffHome();
+  }
+}
+function swipeForward() {
+  if (currentUser) {
+    if (currentUser.role === 'patient') showMyPrescriptions();
+    if (currentUser.role === 'doctor') doctorViewPatients();
+    if (currentUser.role === 'staff') staffViewPatients();
+  }
+}
+document.addEventListener('touchstart', handleTouchStart, {passive:true});
+document.addEventListener('touchend', handleTouchEnd, {passive:true});
+// Global variables - these are used throughout the app
+let currentUser = null; // TODO: maybe rename to loggedInUser later
+let socket = null;
+
+// API Helper Functions
+async function apiRequest(endpoint, options = {}) {
+  const url = `${API_BASE}${endpoint}`;
+  const config = {
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers
+    },
+    ...options
+  };
+
+  if (authToken) {
+    config.headers.Authorization = `Bearer ${authToken}`;
+  }
+
+  try {
+    const response = await fetch(url, config);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'API request failed');
+    }
+
+    return data;
+  } catch (error) {
+    console.error('API Error:', error);
+    showToast(error.message);
+    throw error;
+  }
+}
+
+// WebSocket connection
+function connectWebSocket() {
+  socket = io('http://localhost:3001');
+
+  socket.on('connect', () => {
+    console.log('Connected to server');
+    if (currentUser) {
+      socket.emit('register-device', { username: currentUser.username });
+    }
+  });
+
+  socket.on('notification', (data) => {
+    showToast(`${data.title}: ${data.body}`);
+    // Refresh notifications
+    loadNotifications();
+  });
+
+  socket.on('disconnect', () => {
+    console.log('Disconnected from server');
+  });
+}
+
+// Offline/Online Status Management
+function updateOnlineStatus() {
+  isOnline = navigator.onLine;
+  const statusIndicator = document.getElementById('connectionStatus');
+  if (statusIndicator) {
+    statusIndicator.textContent = isOnline ? '🟢 Online' : '🔴 Offline';
+    statusIndicator.style.color = isOnline ? '#2d7ff9' : '#ff4d4f';
+  }
+
+  if (isOnline) {
+    showToast('Back online');
+  } else {
+    showToast('Offline mode - Using local data');
+  }
+}
+
+// Sync offline data when coming back online
+async function syncOfflineData() {
+  if (!dbPromise) return;
+
+  try {
+    const db = await dbPromise;
+    const syncQueue = await db.getAll('syncQueue');
+
+    for (const item of syncQueue) {
+      try {
+        await apiRequest(item.endpoint, item.options);
+        // Remove from sync queue after successful sync
+        await db.delete('syncQueue', item.id);
+      } catch (error) {
+        console.error('Failed to sync item:', item, error);
+      }
+    }
+
+    if (syncQueue.length > 0) {
+      showToast(`Synced ${syncQueue.length} offline actions`);
+    }
+  } catch (error) {
+    console.error('Sync failed:', error);
+  }
+}
+
+// Add action to sync queue for offline execution
+async function queueOfflineAction(endpoint, options) {
+  if (!dbPromise) return;
+
+  const db = await dbPromise;
+  await db.add('syncQueue', {
+    endpoint,
+    options,
+    timestamp: new Date().toISOString()
+  });
+}
+
+
+// Load initial data from backend or local storage
+async function loadInitialData() {
+  // For demo, always use local data
+  // loadNotifications and loadUserData are not needed
+}
+
+// Load data from local IndexedDB
+async function loadLocalData() {
+  if (!dbPromise) return;
+
+  try {
+    const db = await dbPromise;
+    const localNotifications = await db.getAll('notifications');
+    window.notifications = localNotifications;
+  } catch (error) {
+    console.error('Failed to load local data:', error);
+  }
+}
+
+// Load user data from server and cache locally
+async function loadUserData() {
+  if (!dbPromise) return;
+
+  try {
+    // This would load user-specific data if needed
+    const db = await dbPromise;
+    // Cache user data locally for offline access
+  } catch (error) {
+    console.error('Failed to load user data:', error);
+  }
+}
+
+
+// Load notifications from backend
+async function loadNotifications() {
+  try {
+    const notifications = await apiRequest('/notifications');
+    // Store in global variable for UI
+    window.notifications = notifications;
+  } catch (error) {
+    console.error('Failed to load notifications:', error);
+  }
+}
+
+// Subscribe to push notifications (FCM + Web Push fallback)
+async function subscribeToPush() {
+  try {
+    // Try FCM first (for real push notifications)
+    if (window.firebaseMessaging && window.getToken) {
+      const token = await window.getToken(window.firebaseMessaging, {
+        vapidKey: 'BDefaultPublicKeyForTesting' // Replace with actual VAPID key from Firebase
+      });
+
+      if (token) {
+        await apiRequest('/fcm/subscribe', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: currentUser.username,
+            token: token,
+            deviceId: Date.now().toString()
+          })
+        });
+        console.log('FCM token registered successfully');
+      }
+    }
+
+    // Fallback to Web Push API
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array('BDefaultPublicKeyForTesting')
+      });
+
+      await apiRequest('/subscribe', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: currentUser.username,
+          subscription
+        })
+      });
+      console.log('Web Push subscription successful');
+    }
+  } catch (error) {
+    console.error('Push subscription failed:', error);
+  }
+}
+
+// Utility function for VAPID key
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding)
+    .replace(/-/g, '+')
+    .replace(/_/g, '/');
+
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+// User database - stores all registered users with their profiles(placeholder)
+let users = [
+  // Patients
+  {role:"patient", username:"juan", password:"123", fullname:"Juan D Dela Cruz",
+   surname:"Dela Cruz", first:"Juan", middle:"D",
+   email:"juan@example.com", contact:"09171234567",
+   dob:{y:1991,m:5,d:12}, gender:"Male", address:"Virac, Catanduanes", bloodType:"O+", allergies:"None", medHistory:"None",
+   emergency:{name:"Ana Dela Cruz",phone:"09170000001"},
+   placeOfBirth:"Virac, Catanduanes", religion:"Catholic", civilStatus:"Single", spouseName:"", fatherName:"Pedro Dela Cruz", motherName:"Maria Dela Cruz",
+   occupation:"Farmer", height:"170", weight:"70", pulse:"72", bp:"120/80", temp:"36.5", rr:"16", smoking:"Non-Smoker", validID:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="},
+  {role:"patient", username:"maria", password:"123", fullname:"Maria R Santos",
+   surname:"Santos", first:"Maria", middle:"R",
+   email:"maria@example.com", contact:"09179876543",
+   dob:{y:1995,m:9,d:3}, gender:"Female", address:"Tabaco, Albay", bloodType:"A+", allergies:"Penicillin", medHistory:"Asthma",
+   emergency:{name:"Jose Santos",phone:"09170000002"},
+   placeOfBirth:"Tabaco, Albay", religion:"Catholic", civilStatus:"Married", spouseName:"Jose Santos", fatherName:"Pedro Santos", motherName:"Rosa Santos",
+   occupation:"Teacher", height:"165", weight:"60", pulse:"75", bp:"118/78", temp:"36.7", rr:"18", smoking:"Non-Smoker", validID:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="},
+  {role:"patient", username:"pedro", password:"123", fullname:"Pedro A Ramos",
+   surname:"Ramos", first:"Pedro", middle:"A",
+   email:"pedro@example.com", contact:"09175678901",
+   dob:{y:1988,m:1,d:22}, gender:"Male", address:"Legazpi, Albay", bloodType:"B-", allergies:"None", medHistory:"Type 2 Diabetes",
+   emergency:{name:"Rosa Ramos",phone:"09170000003"},
+   placeOfBirth:"Legazpi, Albay", religion:"Catholic", civilStatus:"Married", spouseName:"Rosa Ramos", fatherName:"Carlos Ramos", motherName:"Elena Ramos",
+   occupation:"Driver", height:"175", weight:"80", pulse:"78", bp:"135/85", temp:"36.6", rr:"17", smoking:"Smoker", validID:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="},
+  {role:"patient", username:"ana", password:"123", fullname:"Ana B Villanueva",
+   surname:"Villanueva", first:"Ana", middle:"B",
+   email:"ana@example.com", contact:"09172345678",
+   dob:{y:1999,m:12,d:1}, gender:"Female", address:"Sorsogon City", bloodType:"AB+", allergies:"NSAIDs", medHistory:"None",
+   emergency:{name:"Mark Villanueva",phone:"09170000004"},
+   placeOfBirth:"Sorsogon City", religion:"Catholic", civilStatus:"Single", spouseName:"", fatherName:"Mark Villanueva", motherName:"Lisa Villanueva",
+   occupation:"Student", height:"160", weight:"55", pulse:"70", bp:"110/70", temp:"36.4", rr:"15", smoking:"Non-Smoker", validID:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="},
+  {role:"patient", username:"ramon", password:"123", fullname:"Ramon C Garcia",
+   surname:"Garcia", first:"Ramon", middle:"C",
+   email:"ramon@example.com", contact:"09173456789",
+   dob:{y:1985,m:7,d:8}, gender:"Male", address:"Naga, Camarines Sur", bloodType:"O-", allergies:"Seafood", medHistory:"Hypertension",
+   emergency:{name:"Luz Garcia",phone:"09170000005"},
+   placeOfBirth:"Naga, Camarines Sur", religion:"Catholic", civilStatus:"Married", spouseName:"Luz Garcia", fatherName:"Antonio Garcia", motherName:"Carmen Garcia",
+   occupation:"Mechanic", height:"172", weight:"75", pulse:"80", bp:"140/90", temp:"36.8", rr:"19", smoking:"Quitter", validID:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="},
+  // Doctors
+  {role:"doctor", username:"drjose", password:"123", fullname:"Dr. Jose Cruz", surname:"Cruz", first:"Jose", middle:"", license:"D-0001", address:"Virac, Catanduanes", position:"Physician", profilePicture:""},
+  {role:"doctor", username:"drliza", password:"123", fullname:"Dr. Liza Reyes", surname:"Reyes", first:"Liza", middle:"", license:"D-0002", address:"San Andres, Catanduanes", position:"Physician", profilePicture:""},
+  {role:"doctor", username:"drmark", password:"123", fullname:"Dr. Mark Dizon", surname:"Dizon", first:"Mark", middle:"", license:"D-0003", address:"Caramoran, Catanduanes", position:"Physician", profilePicture:""},
+  {role:"doctor", username:"drcarla", password:"123", fullname:"Dr. Carla Mendoza", surname:"Mendoza", first:"Carla", middle:"", license:"D-0004", address:"Pandan, Catanduanes", position:"Physician", profilePicture:""},
+  {role:"doctor", username:"dranthony", password:"123", fullname:"Dr. Anthony Perez", surname:"Perez", first:"Anthony", middle:"", license:"D-0005", address:"Bato, Catanduanes", position:"Physician", profilePicture:""},
+  // Staff
+  {role:"staff", username:"staff1", password:"123", fullname:"Jose Rizal Cruz", surname:"Cruz", first:"Jose", middle:"Rizal", email:"staff1@ebmc.ph", license:"S-0001", address:"Virac, Catanduanes", position:"Nurse Assistant", profilePicture:""}
+];
+let prescriptions = [
+  // Sample prescription records - all medications issued by doctors
+  {patient:"Juan D Dela Cruz", doctor:"Dr. Jose Cruz", medicine:"Amoxicillin 500mg",
+   dosage:"1 capsule", frequencyPerDay:3, days:7, requiredDoses:21, notes:"Take after meals", date:"2025-08-20",
+   status:"Pending", doses:[]},
+  {patient:"Maria R Santos", doctor:"Dr. Mark Dizon", medicine:"Paracetamol 500mg",
+   dosage:"1 tablet", frequencyPerDay:3, days:3, requiredDoses:9, notes:"For fever", date:"2025-08-22",
+   status:"Verified", doses:[{time:"2025-08-23 08:00"}]}
+];
+
+// Global variables for additional features
+let auditLogs = []; // Logs of system activities for auditing
+let systemSettings = { theme: 'default', notifications: true, sessionTimeout: 30 }; // System-wide settings
+let notifications = []; // Notification messages
+
+// Utility functions for DOM manipulation and UI feedback
+function el(id) { return document.getElementById(id); }
+function showToast(msg, timeout=2600) {
+  const t = el('toast');
+  t.innerText = msg;
+  t.style.display = 'block';
+  // I added this setTimeout to hide the toast after some time
+  setTimeout(() => {
+    t.style.display = 'none';
+  }, timeout);
+}
+function showSpinner() { el('spinner').style.display = 'flex'; }
+function hideSpinner() { el('spinner').style.display = 'none'; }
+function renderHeader() {
+  return `<header>
+    <img src="logo ebmc.png" alt="EBMC Logo"/>
+    <h2>EBMC Prescription & Medication Notification System</h2>
+    <div id="connectionStatus" style="font-size:12px; margin-top:4px;">${isOnline ? '🟢 Online' : '🔴 Offline'}</div>
+  </header>`;
+}
+function ageFromDob(dob) {
+  if(!dob||!dob.y) return "";
+  const today = new Date(), birthYear = dob.y, birthMonth = dob.m, birthDay = dob.d;
+  const age = today.getFullYear() - birthYear;
+  const monthDiff = today.getMonth() + 1 - birthMonth;
+  const dayDiff = today.getDate() - birthDay;
+  return (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) ? age - 1 : age;
+}
+function formatTimeStamp(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
+function showModal(html, actionsHtml="") {
+  el('modalContent').innerHTML = html;
+  el('modalActions').innerHTML = actionsHtml;
+  const m = el('modal'); m.style.display = 'flex'; m.setAttribute('aria-hidden', 'false');
+}
+function closeModal() {
+  const m = el('modal'); m.style.display = 'none'; m.setAttribute('aria-hidden', 'true');
+}
+async function showNotifications() {
+  try {
+    const notifications = await apiRequest('/notifications');
+    const notifList = notifications.slice(-10).reverse().map(n => {
+      let icon = '';
+      switch(n.type) {
+        case 'prescription': icon = '💊'; break;
+        case 'refill': icon = '🔄'; break;
+        case 'profile': icon = '👤'; break;
+        case 'broadcast': icon = '📢'; break;
+        case 'system': icon = '⚙️'; break;
+        default: icon = '🔔';
+      }
+      return `<li>${icon} ${n.message} <small>(${new Date(n.timestamp).toLocaleString()})</small></li>`;
+    }).join('') || '<li>No notifications</li>';
+    showModal(`<h3>System Notifications</h3><ul class="list">${notifList}</ul>`, '<button class="btn muted" onclick="closeModal()">Close</button>');
+  } catch (error) {
+    showToast('Failed to load notifications');
+  }
+}
+// Page rendering functions
+function showSplash() {
+  main().innerHTML = `
+    ${renderHeader()}
+    <div class="card">
+      <h1>Welcome</h1>
+      <p>Making prescriptions easier and helping patients take their medicines on time at EBMC Outpatient Department.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" onclick="showWelcome()">Get Started</button>
+      </div>
+    </div>
+  `;
+}
+function showWelcome(){
+  main().innerHTML = `
+    ${renderHeader()}
+    <div class="card">
+      <h2>About the System</h2>
+      <p>This system makes prescription management easier for everyone. Doctors can quickly create and issue prescriptions, staff can review and confirm them once medicines are dispensed, and patients can keep track of their doses by logging each intake. Everything is done in one place, helping reduce errors and making the process faster and more convenient for both hospital staff and patients.</p>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="showLogin()">Sign In</button>
+        <button class="btn muted" onclick="showSignup()">Sign Up</button>
+        <button class="btn muted" onclick="showSplash()">Back</button>
+      </div>
+    </div>
+  `;
+}
+function main() { return el('main'); }
+// Login form renderer
+function showLogin() {
+  main().innerHTML = `
+    ${renderHeader()}
+    <div class="card">
+      <h2>Sign In</h2>
+      <select id="li_role" onchange="onLoginRoleChange()" style="margin-bottom:8px">
+        <option value="patient">Patient</option>
+        <option value="doctor">Doctor</option>
+        <option value="staff">Nurse Assistant</option>
+      </select>
+      <input id="li_user" placeholder="Username"/>
+      <div style="position:relative;">
+        <input id="li_pass" type="password" placeholder="Password" style="padding-right:38px;"/>
+        <button type="button" class="btn muted" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:4px 8px;font-size:16px;" onclick="togglePassword('li_pass', this)">
+          <span class="eye-icon" style="display:inline-block;width:20px;height:20px;vertical-align:middle;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          </span>
+        </button>
+      </div>
+      <input id="li_license" placeholder="License No./I.D." style="display:none"/>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn" onclick="login()">Login</button>
+        <button class="btn muted" onclick="showWelcome()">Back</button>
+      </div>
+      <p class="small">Don't have an account? <a href="#" onclick="showSignup()">Create one</a></p>
+    </div>
+  `;
+  // Show/hide license field based on role
+  window.onLoginRoleChange = function() {
+    const role = el('li_role').value;
+    el('li_license').style.display = (role === 'doctor' || role === 'staff') ? '' : 'none';
+  };
+  el('li_license').style.display = (el('li_role').value === 'doctor' || el('li_role').value === 'staff') ? '' : 'none';
+}
+function showSignup() {
+  main().innerHTML = `
+    ${renderHeader()}
+    <div class="card">
+      <h2>Create Account</h2>
+      <select id="su_role" onchange="onRoleChange()">
+        <option value="patient">Patient</option>
+        <option value="doctor">Doctor</option>
+        <option value="staff">Nurse Assistant</option>
+      </select>
+      <input id="su_username" placeholder="Username"/>
+      <div style="position:relative;">
+        <input id="su_password" type="password" placeholder="Password" style="padding-right:38px;"/>
+        <button type="button" class="btn muted" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:4px 8px;font-size:16px;" onclick="togglePassword('su_password', this)">
+          <span class="eye-icon" style="display:inline-block;width:20px;height:20px;vertical-align:middle;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          </span>
+        </button>
+      </div>
+      
+      <input id="su_license" class="license-id" placeholder="License No./I.D." style="display:none"/>
+      <div id="doctor_staff_fields" style="display:none">
+        <div class="grid-2">
+          <input id="su_surname" placeholder="Surname"/>
+          <input id="su_first" placeholder="First Name"/>
+        </div>
+        <input id="su_middle" placeholder="Middle Name"/>
+        <input id="su_address" placeholder="Address"/>
+        <input id="su_position" placeholder="Position"/>
+        <div id="profile_picture_field" style="margin-top:8px;">
+          <label for="su_profile_picture" style="display:block;margin-bottom:4px;font-size:14px;">Profile Picture <span style="color:red;">*</span></label>
+          <input type="file" id="su_profile_picture" accept="image/*" style="width:100%;padding:8px;border:1px solid #d6dbe0;border-radius:10px;"/>
+          <div class="small" style="margin-top:4px;">Required for doctors and health desk staff</div>
+        </div>
+      </div>
+      <div id="patient_fields">
+        <div class="grid-2">
+          <input id="su_surname" placeholder="Surname"/>
+          <input id="su_first" placeholder="First Name"/>
+        </div>
+        <input id="su_middle" placeholder="Middle Name"/>
+        <input id="su_address" placeholder="Address"/>
+        <input id="su_place_of_birth" placeholder="Place of Birth"/>
+        <select id="su_religion">
+          <option value="">Religion</option>
+          <option>Catholic</option>
+          <option>Protestant</option>
+          <option>Islam</option>
+          <option>Buddhist</option>
+          <option>Hindu</option>
+          <option>Other</option>
+        </select>
+        <select id="su_gender"><option value="">Gender</option><option>Male</option><option>Female</option><option>Other</option></select>
+        <select id="su_civil_status"><option value="">Civil Status</option><option>Single</option><option>Married</option><option>Widowed</option><option>Divorced</option></select>
+        <input id="su_contact" placeholder="Contact Number"/>
+        <input id="su_spouse" placeholder="Spouse Name (if married)"/>
+        <input id="su_father" placeholder="Father's Name"/>
+        <input id="su_mother" placeholder="Mother's Name"/>
+        <input id="su_email" placeholder="Email (optional)"/>
+        <label class="small">Date of Birth</label>
+        <div class="grid-2">
+          <select id="su_dob_y"></select>
+          <select id="su_dob_m"></select>
+        </div>
+        <select id="su_dob_d"></select>
+        <select id="su_blood"><option value="">Blood Type</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option></select>
+        <input id="su_allergies" placeholder="Allergies"/>
+        <textarea id="su_medhistory" placeholder="Medical History"></textarea>
+        <div class="grid-2">
+          <input id="su_em_name" placeholder="Emergency Contact Name"/>
+          <input id="su_em_phone" placeholder="Emergency Contact Phone"/>
+        </div>
+        <input id="su_occupation" placeholder="Occupation"/>
+        <label>Vital Signs</label>
+        <div class="grid-2">
+          <input id="su_height" placeholder="Height (cm)"/>
+          <input id="su_weight" placeholder="Weight (kg)"/>
+        </div>
+        <div class="grid-2">
+          <input id="su_pulse" placeholder="Pulse (bpm)"/>
+          <input id="su_bp" placeholder="BP (e.g. 120/80)"/>
+        </div>
+        <div class="grid-2">
+          <input id="su_temp" placeholder="Temp (°C)"/>
+          <input id="su_rr" placeholder="RR (breaths/min)"/>
+        </div>
+        <select id="su_smoking">
+          <option value="">Smoking Status</option>
+          <option>Non-Smoker</option>
+          <option>Smoker</option>
+          <option>Quitter</option>
+        </select>
+        <label for="su_profile_picture_patient">Profile Picture (Optional)</label>
+        <input type="file" id="su_profile_picture_patient" accept="image/*" style="width:100%;padding:8px;border:1px solid #d6dbe0;border-radius:10px;"/>
+        <label for="su_valid_id">Upload Valid ID (Required)</label>
+        <input type="file" id="su_valid_id" accept="image/*" required style="width:100%;padding:8px;border:1px solid #d6dbe0;border-radius:10px;"/>
+              </div>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button class="btn" onclick="signup()">Register</button>
+        <button class="btn muted" onclick="showLogin()">Back</button>
+      </div>
+    </div>
+  `;
+  const ySel = el('su_dob_y'), mSel = el('su_dob_m'), dSel = el('su_dob_d');
+  const cur = new Date().getFullYear();
+  for(let y = cur; y >= 1930; y--) ySel.innerHTML += `<option>${y}</option>`;
+  for(let m = 1; m <= 12; m++) mSel.innerHTML += `<option value="${m}">${String(m).padStart(2, '0')}</option>`;
+  for(let d = 1; d <= 31; d++) dSel.innerHTML += `<option value="${d}">${String(d).padStart(2, '0')}</option>`;
+  onRoleChange();
+  // Show/hide license field based on role
+  el('su_role').addEventListener('change', onRoleChange);
+  onRoleChange();
+}
+function onRoleChange() {
+  const role = el('su_role').value;
+  el('patient_fields').style.display = role === 'patient' ? 'block' : 'none';
+  el('doctor_staff_fields').style.display = (role === 'doctor' || role === 'staff') ? 'block' : 'none';
+  el('su_license').style.display = (role === 'doctor' || role === 'staff') ? '' : 'none';
+}
+async function login() {
+  const username = el('li_user').value.trim();
+  const password = el('li_pass').value;
+  const role = el('li_role').value;
+  const license = (role === 'doctor' || role === 'staff') ? el('li_license').value.trim() : '';
+
+  console.log('Attempting login for:', username); // debug log
+
+  try {
+    // Try online login first
+    const data = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, role, license })
+    });
+
+    authToken = data.token;
+    currentUser = data.user;
+
+    console.log('Login successful for:', username); // another debug
+
+    // Connect to WebSocket
+    connectWebSocket();
+
+    // Subscribe to push notifications
+    if ('serviceWorker' in navigator) {
+      await subscribeToPush();
+    }
+
+    // Load initial data
+    await loadInitialData();
+
+    // Navigate to appropriate dashboard
+    if (role === 'patient') patientHome();
+    if (role === 'doctor') doctorHome();
+    if (role === 'staff') staffHome();
+
+  } catch (error) {
+    // For demo, check localStorage users
+    const user = users.find(u => u.username === username && u.password === password && u.role === role && (role === 'patient' || u.license === license));
+    if (user) {
+      currentUser = user;
+      showToast('Logged in offline mode');
+      // Navigate to appropriate dashboard
+      if (role === 'patient') patientHome();
+      if (role === 'doctor') doctorHome();
+      if (role === 'staff') staffHome();
+    } else {
+      showToast('Invalid credentials');
+    }
+  }
+}
+async function signup() {
+  showSpinner();
+  const role = el('su_role').value;
+  const userData = {
+    role,
+    username: el('su_username').value.trim(),
+    password: el('su_password').value,
+    fullname: `${el('su_first').value.trim()} ${el('su_middle').value.trim()} ${el('su_surname').value.trim()}`.trim(),
+    surname: el('su_surname').value.trim(),
+    first: el('su_first').value.trim(),
+    middle: el('su_middle').value.trim()
+  };
+
+  // Add role-specific fields
+  if (role === 'doctor' || role === 'staff') {
+    userData.license = el('su_license').value.trim();
+    userData.address = el('su_address').value.trim();
+    userData.position = el('su_position').value.trim();
+  }
+
+  if (role === 'patient') {
+    userData.email = el('su_email').value.trim();
+    userData.contact = el('su_contact').value.trim();
+    userData.dob = {
+      y: parseInt(el('su_dob_y').value),
+      m: parseInt(el('su_dob_m').value),
+      d: parseInt(el('su_dob_d').value)
+    };
+    userData.gender = el('su_gender').value;
+    userData.address = el('su_address').value.trim();
+    userData.bloodType = el('su_blood').value;
+    userData.allergies = el('su_allergies').value.trim();
+    userData.medHistory = el('su_medhistory').value.trim();
+    userData.emergency = {
+      name: el('su_em_name').value.trim(),
+      phone: el('su_em_phone').value.trim()
+    };
+    userData.placeOfBirth = el('su_place_of_birth').value.trim();
+    userData.religion = el('su_religion').value.trim();
+    userData.civilStatus = el('su_civil_status').value;
+    userData.spouseName = el('su_spouse').value.trim();
+    userData.fatherName = el('su_father').value.trim();
+    userData.motherName = el('su_mother').value.trim();
+    userData.occupation = el('su_occupation').value.trim();
+    userData.height = el('su_height').value.trim();
+    userData.weight = el('su_weight').value.trim();
+    userData.pulse = el('su_pulse').value.trim();
+    userData.bp = el('su_bp').value.trim();
+    userData.temp = el('su_temp').value.trim();
+    userData.rr = el('su_rr').value.trim();
+    userData.smoking = el('su_smoking').value;
+  }
+
+  // Handle file uploads
+  let profilePicture = '';
+  let validID = '';
+
+  if (role === 'patient') {
+    // Handle optional profile picture
+    const profileFileInput = el('su_profile_picture_patient');
+    if (profileFileInput.files && profileFileInput.files.length > 0) {
+      const file = profileFileInput.files[0];
+      if (!file.type.startsWith('image/')) {
+        hideSpinner();
+        showToast('Please select a valid image file for profile picture');
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        hideSpinner();
+        showToast('Profile picture file size must be less than 2MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        profilePicture = e.target.result;
+        handleValidID();
+      };
+      reader.readAsDataURL(file);
+    } else {
+      handleValidID();
+    }
+
+    function handleValidID() {
+      const validIdFileInput = el('su_valid_id');
+      if (validIdFileInput.files && validIdFileInput.files.length > 0) {
+        const file = validIdFileInput.files[0];
+        if (!file.type.startsWith('image/')) {
+          hideSpinner();
+          showToast('Please select a valid image file for valid ID');
+          return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+          hideSpinner();
+          showToast('Valid ID file size must be less than 2MB');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          validID = e.target.result;
+          completeSignup();
+        };
+        reader.readAsDataURL(file);
+      } else {
+        hideSpinner();
+        showToast('Valid ID is required for patients');
+        return;
+      }
+    }
+  } else if (role === 'doctor' || role === 'staff') {
+    // Handle required profile picture
+    const profileFileInput = el('su_profile_picture');
+    if (profileFileInput.files && profileFileInput.files.length > 0) {
+      const file = profileFileInput.files[0];
+      if (!file.type.startsWith('image/')) {
+        hideSpinner();
+        showToast('Please select a valid image file for profile picture');
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        hideSpinner();
+        showToast('Profile picture file size must be less than 2MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        profilePicture = e.target.result;
+        completeSignup();
+      };
+      reader.readAsDataURL(file);
+    } else {
+      hideSpinner();
+      showToast('Profile picture is required for doctors and staff');
+      return;
+    }
+  } else {
+    completeSignup();
+  }
+
+  async function completeSignup() {
+    userData.profilePicture = profilePicture;
+    if (role === 'patient') {
+      userData.validID = validID;
+    }
+
+    try {
+      // Try to register with server
+      await apiRequest('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(userData)
+      });
+
+      showToast('Account created successfully. You may now sign in.');
+      showLogin();
+
+    } catch (error) {
+      // For demo, save to localStorage
+      users.push(userData);
+      saveData();
+      showToast('Account created offline.');
+      showLogin();
+    }
+    hideSpinner();
+  }
+}
+// Patient-specific functions
+async function patientHome() {
+  let prescriptions = [];
+  let notifications = [];
+  try {
+    // Load prescriptions from API
+    prescriptions = await apiRequest('/prescriptions');
+    notifications = await apiRequest('/notifications');
+  } catch (error) {
+    // Fallback to local data for offline mode
+    prescriptions = window.prescriptions || [];
+    notifications = window.notifications || [];
+    showToast('Using offline data');
+  }
+
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Patient Dashboard</h2>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div>Welcome, ${currentUser.fullname}</div>
+      <div id="notificationBell" onclick="showNotifications()" style="cursor:pointer; position:relative;">🔔 <span id="notifCount" style="background:red;color:white;border-radius:50%;padding:2px 6px;font-size:12px;">${notifications.length}</span></div>
+    </div>
+      <div class="menu-grid">
+      <div class="menu-card" onclick="showPatientProfile()"><div class="icon">👤</div><div>My Profile</div></div>
+      <div class="menu-card" onclick="showMyPrescriptions()"><div class="icon">💊</div><div>My Prescriptions</div></div>
+      <div class="menu-card" onclick="logout()"><div class="icon">🚪</div><div>Logout</div></div></div></div>`;
+
+  const myPres = prescriptions.filter(p => p.patient === currentUser.fullname);
+  const recent = myPres.slice(0,5).map((p,i) => `<li><div><strong>${p.medicine}</strong> <span class="tag">${p.status}</span>
+    <div class="small">Doctor: ${p.doctor} • ${p.date}</div></div><div class="actions">
+    <button class="btn" onclick="openPrescription('${p._id}')">View</button>
+    <button class="btn" onclick="logDose('${p._id}')">Log Dose</button>
+    <button class="btn" onclick="setReminder('${p._id}')">Set Reminder</button>
+    </div></li>`).join('') || "<li>No prescriptions</li>";
+  main().innerHTML += `<div class="card"><h3>Recent Prescriptions</h3><ul class="list">${recent}</ul></div>`;
+}
+// Patient profile view and edit
+function showPatientProfile(edit = false) {
+  const user = currentUser;
+  if(!edit) {
+    let profilePic = '';
+    if(user.profilePicture) {
+      profilePic = `<div style="text-align:center;margin-bottom:16px;">
+        <img src="${user.profilePicture}" alt="Profile Picture" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #1a5ad7;">
+      </div>`;
+    }
+
+    let dobDisplay = "—";
+    if(user.dob) {
+      const age = ageFromDob(user.dob);
+      dobDisplay = `${user.dob.y}-${String(user.dob.m).padStart(2,'0')}-${String(user.dob.d).padStart(2,'0')} (Age ${age})`;
+    }
+
+    let emergencyDisplay = "—";
+    if(user.emergency) {
+      emergencyDisplay = user.emergency.name + " – " + user.emergency.phone;
+    }
+
+    main().innerHTML = `${renderHeader()}
+    <div class="card">
+      <h2>My Profile</h2>
+      ${profilePic}
+      <p><strong>Surname:</strong> ${user.surname || 'N/A'}</p>
+      <p><strong>First Name:</strong> ${user.first || 'N/A'}</p>
+      <p><strong>Middle Name:</strong> ${user.middle || 'N/A'}</p>
+      <p><strong>Email:</strong> ${user.email || "N/A"}</p>
+      <p><strong>Contact:</strong> ${user.contact || "N/A"}</p>
+      <p><strong>Address:</strong> ${user.address || "N/A"}</p>
+      <p><strong>Place of Birth:</strong> ${user.placeOfBirth || "N/A"}</p>
+      <p><strong>Religion:</strong> ${user.religion || "N/A"}</p>
+      <p><strong>Civil Status:</strong> ${user.civilStatus || "N/A"}</p>
+      <p><strong>Spouse Name:</strong> ${user.spouseName || "Not applicable"}</p>
+      <p><strong>Father's Name:</strong> ${user.fatherName || "N/A"}</p>
+      <p><strong>Mother's Name:</strong> ${user.motherName || "N/A"}</p>
+      <p><strong>DOB:</strong> ${dobDisplay}</p>
+      <p><strong>Gender:</strong> ${user.gender || "N/A"}</p>
+      <p><strong>Blood Type:</strong> ${user.bloodType || "N/A"}</p>
+      <p><strong>Allergies:</strong> ${user.allergies || "None"}</p>
+      <p><strong>Medical History:</strong> ${user.medHistory || "None"}</p>
+      <p><strong>Emergency Contact:</strong> ${emergencyDisplay}</p>
+      <p><strong>Occupation:</strong> ${user.occupation || 'N/A'}</p>
+      <p><strong>Height:</strong> ${user.height || 'N/A'} cm</p>
+      <p><strong>Weight:</strong> ${user.weight || 'N/A'} kg</p>
+      <p><strong>Pulse:</strong> ${user.pulse || 'N/A'} bpm</p>
+      <p><strong>Blood Pressure:</strong> ${user.bp || 'N/A'}</p>
+      <p><strong>Temperature:</strong> ${user.temp || 'N/A'} °C</p>
+      <p><strong>Respiratory Rate:</strong> ${user.rr || 'N/A'} breaths/min</p>
+      <p><strong>Smoking Status:</strong> ${user.smoking || 'N/A'}</p>
+      ${user.validID ? `<p><strong>Valid ID:</strong></p><img src="${user.validID}" alt="Valid ID" style="max-width: 200px;">` : '<p><strong>Valid ID:</strong> Not uploaded</p>'}
+      <div class="footer-actions">
+        <button class="btn" onclick="showPatientProfile(true)">Edit</button>
+        <button class="btn muted" onclick="patientHome()">Back</button>
+      </div>
+    </div>`;
+    return;
+  }
+  // Generate year options
+  const years = [];
+  for(let y = new Date().getFullYear(); y >= 1930; y--) {
+    years.push(y);
+  }
+
+  // Build year select options
+  let yearOptions = '';
+  years.forEach(y => {
+    const selected = user.dob && user.dob.y === y ? 'selected' : '';
+    yearOptions += `<option ${selected}>${y}</option>`;
+  });
+
+  // Build month select options
+  let monthOptions = '';
+  for(let i = 1; i <= 12; i++) {
+    const selected = user.dob && user.dob.m === i ? 'selected' : '';
+    monthOptions += `<option value="${i}" ${selected}>${String(i).padStart(2, '0')}</option>`;
+  }
+
+  // Build day select options
+  let dayOptions = '';
+  for(let i = 1; i <= 31; i++) {
+    const selected = user.dob && user.dob.d === i ? 'selected' : '';
+    dayOptions += `<option value="${i}" ${selected}>${String(i).padStart(2, '0')}</option>`;
+  }
+
+  // Build gender options
+  const genderOptions = `
+    <option value="">Gender</option>
+    <option ${user.gender === 'Male' ? 'selected' : ''}>Male</option>
+    <option ${user.gender === 'Female' ? 'selected' : ''}>Female</option>
+    <option ${user.gender === 'Other' ? 'selected' : ''}>Other</option>
+  `;
+
+  // Build blood type options
+  const bloodTypes = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
+  let bloodOptions = '<option value="">Blood Type</option>';
+  bloodTypes.forEach(b => {
+    const selected = user.bloodType === b ? 'selected' : '';
+    bloodOptions += `<option ${selected}>${b}</option>`;
+  });
+
+  // Current profile picture display
+  let currentPic = '';
+  if(user.profilePicture) {
+    currentPic = `
+      <div style="margin-bottom:8px;">
+        <img src="${user.profilePicture}" alt="Current Picture" style="width:80px;height:80px;border-radius:50%;object-fit:cover;">
+        <div class="small">Current picture</div>
+      </div>
+    `;
+  }
+
+  // Current valid ID display
+  let currentIdPic = '';
+  if(user.validID) {
+    currentIdPic = `
+      <div style="margin-bottom:8px;">
+        <img src="${user.validID}" alt="Current ID" style="width:80px;height:80px;border-radius:10px;object-fit:cover;">
+        <div class="small">Current ID</div>
+      </div>
+    `;
+  }
+
+  main().innerHTML = `${renderHeader()}
+  <div class="card">
+    <h2>Edit Profile</h2>
+    <label for="pf_surname">Surname</label>
+    <input id="pf_surname" value="${user.surname || ''}" placeholder="e.g. Dela Cruz">
+    <label for="pf_first">First Name</label>
+    <input id="pf_first" value="${user.first || ''}" placeholder="e.g. Juan">
+    <label for="pf_middle">Middle Name</label>
+    <input id="pf_middle" value="${user.middle || ''}" placeholder="e.g. (optional)">
+
+    <label for="pf_email">Email</label>
+    <input id="pf_email" value="${user.email || ''}">
+
+    <label for="pf_contact">Contact</label>
+    <input id="pf_contact" value="${user.contact || ''}">
+
+    <label>Date of Birth</label>
+    <div class="grid-2">
+      <select id="pf_dob_y">${yearOptions}</select>
+      <select id="pf_dob_m">${monthOptions}</select>
+    </div>
+    <div class="grid-2">
+      <select id="pf_dob_d">${dayOptions}</select>
+      <select id="pf_gender">${genderOptions}</select>
+    </div>
+
+    <label for="pf_address">Address</label>
+    <input id="pf_address" value="${user.address || ''}">
+
+    <label for="pf_blood">Blood Type</label>
+    <select id="pf_blood">${bloodOptions}</select>
+
+    <label for="pf_allergies">Allergies</label>
+    <input id="pf_allergies" value="${user.allergies || ''}">
+
+    <label for="pf_medHistory">Medical History</label>
+    <textarea id="pf_medHistory">${user.medHistory || ''}</textarea>
+
+    <label>Emergency Contact</label>
+    <div class="grid-2">
+      <input id="pf_em_name" placeholder="Name" value="${(user.emergency && user.emergency.name) || ''}">
+      <input id="pf_em_phone" placeholder="Phone" value="${(user.emergency && user.emergency.phone) || ''}">
+    </div>
+
+    <label for="pf_occupation">Occupation</label>
+    <input id="pf_occupation" value="${user.occupation || ''}"/>
+
+    <label>Vital Signs</label>
+    <div class="grid-2">
+      <input id="pf_height" placeholder="Height (cm)" value="${user.height || ''}"/>
+      <input id="pf_weight" placeholder="Weight (kg)" value="${user.weight || ''}"/>
+    </div>
+    <div class="grid-2">
+      <input id="pf_pulse" placeholder="Pulse (bpm)" value="${user.pulse || ''}"/>
+      <input id="pf_bp" placeholder="BP (e.g. 120/80)" value="${user.bp || ''}"/>
+    </div>
+    <div class="grid-2">
+      <input id="pf_temp" placeholder="Temp (°C)" value="${user.temp || ''}"/>
+      <input id="pf_rr" placeholder="RR (breaths/min)" value="${user.rr || ''}"/>
+    </div>
+    <label for="pf_smoking">Smoking Status</label>
+    <select id="pf_smoking">
+      <option value="">Choose</option>
+      <option ${user.smoking === 'Non-Smoker' ? 'selected' : ''}>Non-Smoker</option>
+      <option ${user.smoking === 'Smoker' ? 'selected' : ''}>Smoker</option>
+      <option ${user.smoking === 'Quitter' ? 'selected' : ''}>Quitter</option>
+    </select>
+
+    <label for="pf_place_of_birth">Place of Birth</label>
+    <input id="pf_place_of_birth" value="${user.placeOfBirth || ''}" placeholder="Enter place of birth"/>
+
+    <label for="pf_religion">Religion</label>
+    <select id="pf_religion">
+      <option value="">Choose religion</option>
+      <option ${user.religion === 'Catholic' ? 'selected' : ''}>Catholic</option>
+      <option ${user.religion === 'Protestant' ? 'selected' : ''}>Protestant</option>
+      <option ${user.religion === 'Islam' ? 'selected' : ''}>Islam</option>
+      <option ${user.religion === 'Buddhist' ? 'selected' : ''}>Buddhist</option>
+      <option ${user.religion === 'Hindu' ? 'selected' : ''}>Hindu</option>
+      <option ${user.religion === 'Other' ? 'selected' : ''}>Other</option>
+    </select>
+
+    <label for="pf_civil_status">Civil Status</label>
+    <select id="pf_civil_status">
+      <option value="">Choose civil status</option>
+      <option ${user.civilStatus === 'Single' ? 'selected' : ''}>Single</option>
+      <option ${user.civilStatus === 'Married' ? 'selected' : ''}>Married</option>
+      <option ${user.civilStatus === 'Widowed' ? 'selected' : ''}>Widowed</option>
+      <option ${user.civilStatus === 'Divorced' ? 'selected' : ''}>Divorced</option>
+    </select>
+
+    <label for="pf_spouse">Spouse Name</label>
+    <input id="pf_spouse" value="${user.spouseName || ''}" placeholder="Enter spouse name"/>
+
+    <label for="pf_father">Father's Name</label>
+    <input id="pf_father" value="${user.fatherName || ''}" placeholder="Enter father's name"/>
+
+    <label for="pf_mother">Mother's Name</label>
+    <input id="pf_mother" value="${user.motherName || ''}" placeholder="Enter mother's name"/>
+
+    <label for="pf_profile_picture">Profile Picture (Optional)</label>
+    ${currentPic}
+    <input type="file" id="pf_profile_picture" accept="image/*" style="width:100%;padding:8px;border:1px solid #d6dbe0;border-radius:10px;">
+
+    <label for="pf_valid_id">Valid ID</label>
+    ${currentIdPic}
+    <input type="file" id="pf_valid_id" accept="image/*" style="width:100%;padding:8px;border:1px solid #d6dbe0;border-radius:10px;">
+
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn" onclick="savePatientProfile()">Save</button>
+      <button class="btn muted" onclick="showPatientProfile(false)">Cancel</button>
+    </div>
+  </div>`;
+}
+function savePatientProfile() {
+  showSpinner();
+  setTimeout(() => {
+    const email = el('pf_email').value.trim();
+    const contact = el('pf_contact').value.trim();
+    const address = el('pf_address').value.trim();
+    const placeOfBirth = el('pf_place_of_birth').value.trim();
+    const religion = el('pf_religion').value;
+    const civilStatus = el('pf_civil_status').value;
+    const spouseName = el('pf_spouse').value.trim();
+    const fatherName = el('pf_father').value.trim();
+    const motherName = el('pf_mother').value.trim();
+    const surname = el('pf_surname').value.trim();
+    const first = el('pf_first').value.trim();
+    const middle = el('pf_middle').value.trim();
+    const fullname = `${first} ${middle} ${surname}`.trim();
+    const bloodType = el('pf_blood').value;
+    const allergies = el('pf_allergies').value.trim();
+    const medHistory = el('pf_medHistory').value.trim();
+    const emergency = { name: el('pf_em_name').value.trim(), phone: el('pf_em_phone').value.trim() };
+    const dob = { y: parseInt(el('pf_dob_y').value), m: parseInt(el('pf_dob_m').value), d: parseInt(el('pf_dob_d').value) };
+    const gender = el('pf_gender').value;
+
+    const errors = [];
+    const occupation = el('pf_occupation').value.trim();
+    const height = el('pf_height').value.trim();
+    const weight = el('pf_weight').value.trim();
+    const pulse = el('pf_pulse').value.trim();
+    const bp = el('pf_bp').value.trim();
+    const temp = el('pf_temp').value.trim();
+    const rr = el('pf_rr').value.trim();
+    const smoking = el('pf_smoking').value;
+
+    const fileInput = el('pf_profile_picture');
+    let newProfilePicture = currentUser.profilePicture; // Keep existing
+
+    if(fileInput.files && fileInput.files.length > 0) {
+      const file = fileInput.files[0];
+      if(!file.type.startsWith('image/')) {
+        errors.push('Please select a valid image file');
+      } else if(file.size > 2 * 1024 * 1024) {
+        errors.push('Image file size must be less than 2MB');
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          newProfilePicture = e.target.result;
+          completeSave();
+        };
+        reader.readAsDataURL(file);
+        return; // Wait for file reading
+      }
+    }
+
+    const idFileInput = el('pf_valid_id');
+    let newValidID = currentUser.validID; // Keep existing
+
+    if(idFileInput.files && idFileInput.files.length > 0) {
+      const file = idFileInput.files[0];
+      if(!file.type.startsWith('image/')) {
+        errors.push('Please select a valid image file for ID');
+      } else if(file.size > 2 * 1024 * 1024) {
+        errors.push('ID image file size must be less than 2MB');
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          newValidID = e.target.result;
+          completeSave();
+        };
+        reader.readAsDataURL(file);
+        return; // Wait for file reading
+      }
+    }
+
+    if(errors.length) {
+      hideSpinner();
+      showToast(errors.join(', '));
+      return;
+    }
+
+    completeSave();
+
+    function completeSave() {
+      currentUser.email = email;
+      currentUser.contact = contact;
+      currentUser.address = address;
+      currentUser.placeOfBirth = placeOfBirth;
+      currentUser.religion = religion;
+      currentUser.civilStatus = civilStatus;
+      currentUser.spouseName = spouseName;
+      currentUser.fatherName = fatherName;
+      currentUser.motherName = motherName;
+      currentUser.surname = surname;
+      currentUser.first = first;
+      currentUser.middle = middle;
+      currentUser.fullname = fullname;
+      currentUser.placeOfBirth = placeOfBirth;
+      currentUser.religion = religion;
+      currentUser.civilStatus = civilStatus;
+      currentUser.spouseName = spouseName;
+      currentUser.fatherName = fatherName;
+      currentUser.motherName = motherName;
+      currentUser.bloodType = bloodType;
+      currentUser.allergies = allergies;
+      currentUser.medHistory = medHistory;
+      currentUser.emergency = emergency;
+      currentUser.dob = dob;
+      currentUser.gender = gender;
+      currentUser.profilePicture = newProfilePicture;
+      currentUser.validID = newValidID;
+      currentUser.occupation = occupation;
+      currentUser.height = height;
+      currentUser.weight = weight;
+      currentUser.pulse = pulse;
+      currentUser.bp = bp;
+      currentUser.temp = temp;
+      currentUser.rr = rr;
+      currentUser.smoking = smoking;
+      saveData();
+      // Add audit log and notification
+      logAudit(`Patient ${currentUser.fullname} updated their profile`);
+      notifications.push({
+        message: `Patient ${currentUser.fullname} has updated their profile`,
+        timestamp: formatTimeStamp(),
+        type: 'profile_update',
+        user: currentUser.username,
+        role: 'patient'
+      });
+      saveData();
+      // Send push notification for profile update
+      if ('serviceWorker' in navigator && swRegistration) {
+        sendLocalPushNotification(
+          'Profile Updated',
+          'Your profile has been successfully updated.',
+          '/logo ebmc.png'
+        );
+      }
+      showToast('Profile saved');
+      hideSpinner();
+      showPatientProfile(false);
+    }
+  }, 850);
+}
+
+// Doctor Profile Functions
+function showDoctorProfile(edit = false) {
+  const user = currentUser;
+  if(!edit) {
+    main().innerHTML = `${renderHeader()}<div class="card"><h2>My Profile</h2>
+    ${user.profilePicture ? `<div style="text-align:center;margin-bottom:16px;"><img src="${user.profilePicture}" alt="Profile Picture" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #1a5ad7;"/></div>` : ''}
+    <p><strong>Surname:</strong> ${user.surname || '—'}</p>
+    <p><strong>First Name:</strong> ${user.first || '—'}</p>
+    <p><strong>Middle Name:</strong> ${user.middle || '—'}</p>
+    <p><strong>Username:</strong> ${user.username}</p>
+    <p><strong>Role:</strong> Doctor</p>
+    <p><strong>License No.:</strong> ${user.license || "—"}</p>
+    <p><strong>Address:</strong> ${user.address || "—"}</p>
+    <p><strong>Position:</strong> ${user.position || "—"}</p>
+    <div class="footer-actions"><button class="btn" onclick="showDoctorProfile(true)">Edit</button><button class="btn muted" onclick="doctorHome()">Back</button></div></div>`;
+    return;
+  }
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Edit Profile</h2>
+    <label for="df_surname">Surname</label>
+    <input id="df_surname" value="${user.surname || ''}" placeholder="e.g. Cruz">
+    <label for="df_first">First Name</label>
+    <input id="df_first" value="${user.first || ''}" placeholder="e.g. Jose">
+    <label for="df_middle">Middle Name</label>
+    <input id="df_middle" value="${user.middle || ''}" placeholder="e.g. (optional)">
+    <label for="df_username">Username</label>
+    <input id="df_username" value="${user.username}" readonly style="background:#f5f5f5;"/>
+    <label for="df_license">License No.</label>
+    <input id="df_license" value="${user.license || ''}"/>
+    <label for="df_address">Address</label>
+    <input id="df_address" value="${user.address || ''}"/>
+    <label for="df_position">Position</label>
+    <input id="df_position" value="${user.position || ''}"/>
+    <label for="df_profile_picture">Profile Picture <span style="color:red;">*</span></label>
+    ${user.profilePicture ? `<div style="margin-bottom:8px;"><img src="${user.profilePicture}" alt="Current Picture" style="width:80px;height:80px;border-radius:50%;object-fit:cover;"/><div class="small">Current picture</div></div>` : ''}
+    <input type="file" id="df_profile_picture" accept="image/*" style="width:100%;padding:8px;border:1px solid #d6dbe0;border-radius:10px;"/>
+    <div class="small" style="margin-top:4px;">Upload a new picture (optional)</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" onclick="saveDoctorProfile()">Save</button><button class="btn muted" onclick="showDoctorProfile(false)">Cancel</button></div></div>`;
+}
+
+function saveDoctorProfile() {
+  showSpinner();
+  setTimeout(() => {
+    const surname = el('df_surname').value.trim();
+    const first = el('df_first').value.trim();
+    const middle = el('df_middle').value.trim();
+    const fullname = `Dr. ${first} ${middle} ${surname}`.trim();
+    const license = el('df_license').value.trim();
+    const address = el('df_address').value.trim();
+    const position = el('df_position').value.trim();
+
+    const errors = [];
+    if(!fullname) errors.push('Full name required');
+    if(!license) errors.push('License No. required');
+
+    const fileInput = el('df_profile_picture');
+    let newProfilePicture = currentUser.profilePicture; // Keep existing
+
+    if(fileInput.files && fileInput.files.length > 0) {
+      const file = fileInput.files[0];
+      if(!file.type.startsWith('image/')) {
+        errors.push('Please select a valid image file');
+      } else if(file.size > 2 * 1024 * 1024) {
+        errors.push('Image file size must be less than 2MB');
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          newProfilePicture = e.target.result;
+          completeSave();
+        };
+        reader.readAsDataURL(file);
+        return; // Wait for file reading
+      }
+    }
+
+    if(errors.length) {
+      hideSpinner();
+      showToast(errors.join(', '));
+      return;
+    }
+
+    completeSave();
+
+    function completeSave() {
+      currentUser.surname = surname;
+      currentUser.first = first;
+      currentUser.middle = middle;
+      currentUser.fullname = fullname;
+      currentUser.license = license;
+      currentUser.address = address;
+      currentUser.position = position;
+      currentUser.profilePicture = newProfilePicture;
+      saveData();
+      // Add audit log and notification
+      logAudit(`Doctor ${currentUser.fullname} updated their profile`);
+      notifications.push({
+        message: `Doctor ${currentUser.fullname} has updated their profile`,
+        timestamp: formatTimeStamp(),
+        type: 'profile_update',
+        user: currentUser.username,
+        role: 'doctor'
+      });
+      saveData();
+      // Send push notification for profile update
+      if ('serviceWorker' in navigator && swRegistration) {
+        sendLocalPushNotification(
+          'Profile Updated',
+          'Your profile has been successfully updated.',
+          '/logo ebmc.png'
+        );
+      }
+      showToast('Profile saved');
+      hideSpinner();
+      showDoctorProfile(false);
+    }
+  }, 850);
+}
+
+
+// Staff Profile Functions
+function showStaffProfile(edit = false) {
+  const user = currentUser;
+  if(!edit) {
+    main().innerHTML = `${renderHeader()}<div class="card"><h2>My Profile</h2>
+    ${user.profilePicture ? `<div style="text-align:center;margin-bottom:16px;"><img src="${user.profilePicture}" alt="Profile Picture" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #1a5ad7;"/></div>` : ''}
+    <p><strong>Surname:</strong> ${user.surname || '—'}</p>
+    <p><strong>First Name:</strong> ${user.first || '—'}</p>
+    <p><strong>Middle Name:</strong> ${user.middle || '—'}</p>
+    <p><strong>Username:</strong> ${user.username}</p>
+    <p><strong>Role:</strong> Nurse Assistant</p>
+    <p><strong>Staff I.D.:</strong> ${user.license || "—"}</p>
+    <p><strong>Address:</strong> ${user.address || "—"}</p>
+    <p><strong>Position:</strong> ${user.position || "—"}</p>
+    <div class="footer-actions"><button class="btn" onclick="showStaffProfile(true)">Edit</button><button class="btn muted" onclick="staffHome()">Back</button></div></div>`;
+    return;
+  }
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Edit Profile</h2>
+    <label for="sf_surname">Surname</label>
+    <input id="sf_surname" value="${user.surname || ''}" placeholder="e.g. Cruz">
+    <label for="sf_first">First Name</label>
+    <input id="sf_first" value="${user.first || ''}" placeholder="e.g. Jose">
+    <label for="sf_middle">Middle Name</label>
+    <input id="sf_middle" value="${user.middle || ''}" placeholder="e.g. Rizal">
+    <label for="sf_username">Username</label>
+    <input id="sf_username" value="${user.username}" readonly style="background:#f5f5f5;"/>
+    <label for="sf_license">Staff I.D.</label>
+    <input id="sf_license" value="${user.license || ''}"/>
+    <label for="sf_address">Address</label>
+    <input id="sf_address" value="${user.address || ''}"/>
+    <label for="sf_position">Position</label>
+    <input id="sf_position" value="${user.position || ''}"/>
+    <label for="sf_profile_picture">Profile Picture <span style="color:red;">*</span></label>
+    ${user.profilePicture ? `<div style="margin-bottom:8px;"><img src="${user.profilePicture}" alt="Current Picture" style="width:80px;height:80px;border-radius:50%;object-fit:cover;"/><div class="small">Current picture</div></div>` : ''}
+    <input type="file" id="sf_profile_picture" accept="image/*" style="width:100%;padding:8px;border:1px solid #d6dbe0;border-radius:10px;"/>
+    <div class="small" style="margin-top:4px;">Upload a new picture (optional)</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" onclick="saveStaffProfile()">Save</button><button class="btn muted" onclick="showStaffProfile(false)">Cancel</button></div></div>`;
+}
+
+function saveStaffProfile() {
+  showSpinner();
+  setTimeout(() => {
+    const surname = el('sf_surname').value.trim();
+    const first = el('sf_first').value.trim();
+    const middle = el('sf_middle').value.trim();
+    const fullname = `${first} ${middle} ${surname}`.trim();
+    const license = el('sf_license').value.trim();
+    const address = el('sf_address').value.trim();
+    const position = el('sf_position').value.trim();
+
+    const errors = [];
+    if(!fullname) errors.push('Full name required');
+    if(!license) errors.push('Staff I.D. required');
+
+    const fileInput = el('sf_profile_picture');
+    let newProfilePicture = currentUser.profilePicture; // Keep existing
+
+    if(fileInput.files && fileInput.files.length > 0) {
+      const file = fileInput.files[0];
+      if(!file.type.startsWith('image/')) {
+        errors.push('Please select a valid image file');
+      } else if(file.size > 2 * 1024 * 1024) {
+        errors.push('Image file size must be less than 2MB');
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          newProfilePicture = e.target.result;
+          completeSave();
+        };
+        reader.readAsDataURL(file);
+        return; // Wait for file reading
+      }
+    }
+
+    if(errors.length) {
+      hideSpinner();
+      showToast(errors.join(', '));
+      return;
+    }
+
+    completeSave();
+
+    function completeSave() {
+      currentUser.surname = surname;
+      currentUser.first = first;
+      currentUser.middle = middle;
+      currentUser.fullname = fullname;
+      currentUser.license = license;
+      currentUser.address = address;
+      currentUser.position = position;
+      currentUser.profilePicture = newProfilePicture;
+      saveData();
+      // Add audit log and notification
+      logAudit(`Staff ${currentUser.fullname} updated their profile`);
+      notifications.push({
+        message: `Staff ${currentUser.fullname} has updated their profile`,
+        timestamp: formatTimeStamp(),
+        type: 'profile_update',
+        user: currentUser.username,
+        role: 'staff'
+      });
+      saveData();
+      // Send push notification for profile update
+      if ('serviceWorker' in navigator && swRegistration) {
+        sendLocalPushNotification(
+          'Profile Updated',
+          'Your profile has been successfully updated.',
+          '/logo ebmc.png'
+        );
+      }
+      showToast('Profile saved');
+      hideSpinner();
+      showStaffProfile(false);
+    }
+  }, 850);
+}
+function showMyPrescriptions() {
+  // For demo, use local prescriptions
+  const myPres = prescriptions.filter(p => p.patient === currentUser.fullname);
+
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>My Prescriptions</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <select id="statusFilter" onchange="filterPrescriptions()">
+        <option value='All'>All</option>
+        <option value='Pending'>Pending</option>
+        <option value='Verified'>Verified</option>
+        <option value='Ongoing'>Ongoing</option>
+        <option value='Completed'>Completed</option>
+      </select>
+      <input type="date" id="dateFilter" onchange="filterPrescriptions()"/>
+      <input id="searchBox" placeholder="Search..." oninput="filterPrescriptions()" style="flex:1"/>
+    </div>
+    <ul class="list" id="prescriptionList"></ul>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="patientHome()">Back</button></div></div>`;
+
+  window.filterPrescriptions = function() {
+    let status = document.getElementById('statusFilter').value;
+    let date = document.getElementById('dateFilter').value;
+    let q = document.getElementById('searchBox').value.toLowerCase();
+    let filtered = myPres.filter(p =>
+      (status === 'All' || p.status === status) &&
+      (!date || p.date === date) &&
+      (p.medicine.toLowerCase().includes(q) || p.doctor.toLowerCase().includes(q))
+    );
+    let html = filtered.map(p => {
+      return `<li>
+        <div>
+          <div><strong>${p.medicine}</strong> <span class="tag">${p.status}</span></div>
+          <div class="small">Doctor: ${p.doctor} • Date: ${p.date} • Required doses: ${p.requiredDoses} • Logged: ${p.doses ? p.doses.length : 0}</div>
+        </div>
+        <div class="actions">
+          <button class="btn" onclick="openPrescription('${p._id}')">View</button>
+          <button class="btn" onclick="logDose('${p._id}')">Log Dose</button>
+          <button class="btn" onclick="setReminder('${p._id}')">Set Reminder</button>
+        </div>
+      </li>`;
+    }).join('') || '<li>No prescriptions</li>';
+    document.getElementById('prescriptionList').innerHTML = html;
+  };
+  filterPrescriptions();
+}
+function filterList() {
+  const q = el('searchBox').value.toLowerCase();
+  const items = document.querySelectorAll('.list > li');
+  items.forEach(li => {
+    li.style.display = li.innerText.toLowerCase().includes(q) ? '' : 'none';
+  });
+  }
+
+function searchPatientExact() {
+  const q = el('searchBox').value.trim().toLowerCase();
+  const items = document.querySelectorAll('.list > li');
+  let found = false;
+  items.forEach(li => {
+    const strong = li.querySelector('strong');
+    if(strong && strong.innerText.trim().toLowerCase() === q) {
+      li.style.display = '';
+      found = true;
+    } else {
+      li.style.display = 'none';
+    }
+  });
+  if(!found && items.length) {
+    showToast('No exact match found');
+  }
+}
+
+function searchDoctorExact() {
+  const q = el('searchBox').value.trim().toLowerCase();
+  const items = document.querySelectorAll('.list > li');
+  let found = false;
+  items.forEach(li => {
+    const strong = li.querySelector('strong');
+    if(strong && strong.innerText.trim().toLowerCase() === q) {
+      li.style.display = '';
+      found = true;
+    } else {
+      li.style.display = 'none';
+    }
+  });
+  if(!found && items.length) {
+    showToast('No exact match found');
+  }
+}
+
+function saveData() {
+  // Save users and prescriptions to localStorage
+  localStorage.setItem('ebmc_users', JSON.stringify(users));
+  localStorage.setItem('ebmc_prescriptions', JSON.stringify(prescriptions));
+  localStorage.setItem('ebmc_auditLogs', JSON.stringify(auditLogs));
+  localStorage.setItem('ebmc_systemSettings', JSON.stringify(systemSettings));
+  localStorage.setItem('ebmc_notifications', JSON.stringify(notifications));
+}
+
+function loadData() {
+  // Load users and prescriptions from localStorage
+  const savedUsers = localStorage.getItem('ebmc_users');
+  const savedPrescriptions = localStorage.getItem('ebmc_prescriptions');
+  const savedAuditLogs = localStorage.getItem('ebmc_auditLogs');
+  const savedSettings = localStorage.getItem('ebmc_systemSettings');
+  const savedNotifications = localStorage.getItem('ebmc_notifications');
+
+  if (savedUsers) {
+    const parsedUsers = JSON.parse(savedUsers);
+    // Only load if the saved users have the new fields (to avoid loading old data without new fields)
+    if (parsedUsers.length > 0 && parsedUsers.find(u => u.role === 'patient' && u.placeOfBirth)) {
+      users = parsedUsers;
+    }
+  }
+  if (savedPrescriptions) {
+    prescriptions = JSON.parse(savedPrescriptions);
+  }
+  if (savedAuditLogs) {
+    auditLogs = JSON.parse(savedAuditLogs);
+  }
+  if (savedSettings) {
+    systemSettings = JSON.parse(savedSettings);
+  }
+  if (savedNotifications) {
+    notifications = JSON.parse(savedNotifications);
+  }
+}
+
+function logAudit(action) {
+  auditLogs.push({ action, timestamp: formatTimeStamp(), user: currentUser ? currentUser.username : 'System' });
+  saveData();
+}
+function autocompletePatient() {
+  const val = el('searchBox').value.trim().toLowerCase();
+  const list = el('autocompleteList');
+  if (!val) { list.innerHTML = ''; return; }
+  let matches;
+  if (val.length <= 2) {
+    matches = users.filter(u => u.role === 'patient' && u.fullname.toLowerCase().startsWith(val));
+  } else {
+    matches = users.filter(u => u.role === 'patient' && u.fullname.toLowerCase().includes(val));
+  }
+  if (!matches.length) { list.innerHTML = ''; return; }
+  list.innerHTML = `<div style='position:absolute;top:100%;left:0;width:100%;background:#fff;border:1px solid #d6dbe0;border-radius:8px;box-shadow:0 2px 8px #0001;max-height:180px;overflow:auto;'>${matches.map(u => `<div style='padding:8px;cursor:pointer' onclick='selectPatientAutocomplete("${u.fullname.replace(/"/g,'\\"')}")'>${u.fullname}</div>`).join('')}</div>`;
+}
+
+function selectPatientAutocomplete(name) {
+  el('searchBox').value = name;
+  el('autocompleteList').innerHTML = '';
+  // Try to find the user and show profile directly
+  const user = users.find(u => u.role === 'patient' && u.fullname === name);
+  if (user) {
+    viewPatientProfile(user.username);
+  } else {
+    searchPatientExact();
+  }
+}
+function doctorHome() {
+  const totalPatients = users.filter(u => u.role === 'patient').length;
+  const myPres = prescriptions.filter(p => p.doctor === currentUser.fullname);
+  const pendingPres = myPres.filter(p => p.status === 'Pending').length;
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Doctor Dashboard</h2>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div>Welcome, ${currentUser.fullname}</div>
+      <div id="notificationBell" onclick="showNotifications()" style="cursor:pointer; position:relative;">🔔 <span id="notifCount" style="background:red;color:white;border-radius:50%;padding:2px 6px;font-size:12px;">${notifications.length}</span></div>
+    </div>
+    <div style="margin:12px 0;display:flex;gap:16px;flex-wrap:wrap">
+      <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Patients</div><div style="font-size:22px;font-weight:bold">${totalPatients}</div></div>
+      <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">My Prescriptions</div><div style="font-size:22px;font-weight:bold">${myPres.length}</div></div>
+      <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Pending</div><div style="font-size:22px;font-weight:bold">${pendingPres}</div></div>
+    </div>
+    <div class="menu-grid">
+      <div class="menu-card" onclick="showDoctorProfile()"><div class="icon">👤</div><div>My Profile</div></div>
+      <div class="menu-card" onclick="showCreatePrescription()"><div class="icon">➕</div><div>Create Prescription</div></div>
+      <div class="menu-card" onclick="showDoctorPrescriptions()"><div class="icon">📄</div><div>My Prescriptions</div></div>
+      <div class="menu-card" onclick="doctorViewPatients()"><div class="icon">👥</div><div>Patient Profiles</div></div>
+      <div class="menu-card" onclick="logout()"><div class="icon">🚪</div><div>Logout</div></div>
+    </div></div>`;
+}
+function showCreatePrescription() {
+  main().innerHTML = `${renderHeader()}<div class="card">
+    <h2>Create Prescription</h2>
+    <label for="cp_patient_search">Patient</label>
+    <input id="cp_patient_search" placeholder="Type patient name..." oninput="autocompletePatientCreate()" autocomplete="off"/>
+    <div id="cp_patient_autocomplete" style="position:relative;z-index:10"></div>
+    <label>Medicine</label><input id="cp_med" placeholder="e.g. Amoxicillin 500mg"/>
+    <label>Dosage (short)</label><input id="cp_dosage" placeholder="e.g. 1 capsule"/>
+    <div class="grid-2"><div><label>Frequency per day</label><input id="cp_freq" type="number" min="1" value="3"/></div>
+      <div><label>Number of days</label><input id="cp_days" type="number" min="1" value="7"/></div></div>
+    <label>Notes</label><textarea id="cp_notes"></textarea>
+    <label>Date</label><input id="cp_date" type="date"/>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" onclick="savePrescription()">Save</button><button class="btn muted" onclick="doctorHome()">Back</button></div>
+  </div>`;
+  window.autocompletePatientCreate = function() {
+    const input = document.getElementById('cp_patient_search');
+    const val = input.value.trim().toLowerCase();
+    const list = document.getElementById('cp_patient_autocomplete');
+    if (!val) { list.innerHTML = ''; return; }
+    const matches = users.filter(u => u.role === 'patient' && u.fullname.toLowerCase().includes(val)).map(u => u.fullname);
+    if (!matches.length) { list.innerHTML = ''; return; }
+    list.innerHTML = `<div style='position:absolute;top:100%;left:0;width:100%;background:#fff;border:1px solid #d6dbe0;border-radius:8px;box-shadow:0 2px 8px #0001;max-height:180px;overflow:auto;'>${matches.map(name => `<div style='padding:8px;cursor:pointer' onclick='selectPatientCreate("${name.replace(/"/g,'\\"')}")'>${name}</div>`).join('')}</div>`;
+  };
+  window.selectPatientCreate = function(name) {
+    document.getElementById('cp_patient_search').value = name;
+    document.getElementById('cp_patient_autocomplete').innerHTML = '';
+  };
+}
+async function savePrescription() {
+  const prescriptionData = {
+    patient: el('cp_patient_search').value.trim(),
+    medicine: el('cp_med').value.trim(),
+    dosage: el('cp_dosage').value.trim(),
+    frequencyPerDay: parseInt(el('cp_freq').value),
+    days: parseInt(el('cp_days').value),
+    notes: el('cp_notes').value.trim(),
+    date: el('cp_date').value,
+    status: 'Pending',
+    doses: [],
+    doctor: currentUser.fullname,
+    _id: Date.now().toString() // Temporary ID for offline
+  };
+
+  if (!prescriptionData.patient || !prescriptionData.medicine || !prescriptionData.dosage ||
+      !prescriptionData.frequencyPerDay || !prescriptionData.days || !prescriptionData.date) {
+    showToast('Complete required fields');
+    return;
+  }
+
+  prescriptionData.requiredDoses = prescriptionData.frequencyPerDay * prescriptionData.days;
+
+  // For demo, save to localStorage
+  prescriptions.push(prescriptionData);
+  saveData();
+  showToast('Prescription created offline.');
+  doctorHome();
+}
+function showDoctorPrescriptions() {
+  const mine = prescriptions.filter(p => p.doctor === currentUser.fullname);
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>My Prescriptions</h2>
+    <input id="searchBox" placeholder="Search..." oninput="filterList()" style="margin-bottom:8px"/>
+    <ul class="list">${mine.map(p => {
+      const idx = prescriptions.indexOf(p);
+      return `<li><div><strong>${p.patient}</strong> – ${p.medicine} <span class="tag">${p.status}</span>
+        <div class="small">Required: ${p.requiredDoses} • Logged: ${p.doses.length}</div></div>
+        <div class="actions"><button class="btn" onclick="openPrescription(${idx})">View</button></div></li>`;
+    }).join('') || '<li>No prescriptions yet</li>'}</ul>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="doctorHome()">Back</button></div></div>`;
+}
+function doctorViewPatients() {
+  const html = users.filter(u => u.role === 'patient').map(u =>
+    `<li>
+      <div>
+        <strong>${u.fullname}</strong> <div class="small">${u.contact || '—'}</div>
+      </div>
+      <div class="actions"><button class="btn" onclick="viewPatientProfile('${u.username}')">View</button></div>
+    </li>`
+  ).join('');
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Patient Profiles</h2>
+    <input id="searchBox" placeholder="Search patient name..." oninput="filterList()" style="margin-bottom:8px" autocomplete="off"/>
+    <ul class="list">${html || '<li>No patients</li>'}</ul>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="doctorHome()">Back</button></div></div>`;
+}
+function staffHome() {
+  const totalPatients = users.filter(u => u.role === 'patient').length;
+  const totalPres = prescriptions.length;
+  const pendingPres = prescriptions.filter(p => p.status === 'Pending').length;
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Nurse Assistant Dashboard</h2>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div>Welcome, ${currentUser.fullname}</div>
+      <div id="notificationBell" onclick="showNotifications()" style="cursor:pointer; position:relative;">🔔 <span id="notifCount" style="background:red;color:white;border-radius:50%;padding:2px 6px;font-size:12px;">${notifications.length}</span></div>
+    </div>
+    <div style="margin:12px 0;display:flex;gap:16px;flex-wrap:wrap">
+      <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Patients</div><div style="font-size:22px;font-weight:bold">${totalPatients}</div></div>
+      <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Prescriptions</div><div style="font-size:22px;font-weight:bold">${totalPres}</div></div>
+      <div style="background:#eef3ff;padding:10px 18px;border-radius:10px;min-width:120px;text-align:center"><div class="small">Pending</div><div style="font-size:22px;font-weight:bold">${pendingPres}</div></div>
+    </div>
+    <div class="menu-grid">
+      <div class="menu-card" onclick="showStaffProfile()"><div class="icon">👤</div><div>My Profile</div></div>
+      <div class="menu-card" onclick="staffVerifyList()"><div class="icon">📝</div><div>Verify Prescriptions</div></div>
+      <div class="menu-card" onclick="staffViewPatients()"><div class="icon">👥</div><div>Patient Profiles</div></div>
+      <div class="menu-card" onclick="staffViewDoctors()"><div class="icon">🩺</div><div>Doctor Profiles</div></div>
+      <div class="menu-card" onclick="logout()"><div class="icon">🚪</div><div>Logout</div></div>
+    </div>
+  </div>`;
+}
+function staffVerifyList() {
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Verify Prescriptions</h2>
+    <input id="searchBox" placeholder="Search..." oninput="filterList()" style="margin-bottom:8px"/>
+    <ul class="list">${prescriptions.map((p, i) => `<li>
+      <div>
+        <strong>${p.patient}</strong> – ${p.medicine} <span class="tag">${p.status}</span>
+        <div class="small">Doctor: ${p.doctor} • Required: ${p.requiredDoses} • Logged: ${p.doses.length}</div>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="openPrescription(${i})">View</button>
+        ${p.status === 'Pending' ? `<button class="btn" onclick="setPrescriptionStatus(${i},'Verified')">Verify</button>` : ''}
+        ${(p.doses.length >= p.requiredDoses && p.status !== 'Completed') ? `<button class="btn" onclick="confirmCompletion(${i})">Confirm Completion</button>` : ''}
+      </div>
+    </li>`).join('') || '<li>No prescriptions</li>'}</ul>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="staffHome()">Back</button></div></div>`;
+}
+function setPrescriptionStatus(idx, status) {
+  prescriptions[idx].status = status;
+  saveData();
+  showToast('Status set to ' + status);
+  // Send push notification for prescription verification
+  if (status === 'Verified' && 'serviceWorker' in navigator && swRegistration) {
+    const p = prescriptions[idx];
+    sendLocalPushNotification(
+      'Prescription Verified',
+      `Prescription for ${p.patient} (${p.medicine}) has been verified and is now active.`,
+      '/logo ebmc.png'
+    );
+  }
+  staffVerifyList();
+}
+function confirmCompletion(idx) {
+  if (prescriptions[idx].doses.length >= prescriptions[idx].requiredDoses) {
+    prescriptions[idx].status = 'Completed';
+    saveData();
+    showToast('Prescription marked Completed.');
+    // Send push notification for prescription completion
+    if ('serviceWorker' in navigator && swRegistration) {
+      const p = prescriptions[idx];
+      sendLocalPushNotification(
+        'Prescription Completed',
+        `Prescription for ${p.patient} (${p.medicine}) has been marked as completed.`,
+        '/logo ebmc.png'
+      );
+    }
+  } else {
+    showToast('Not enough logged doses to confirm completion.');
+  }
+  staffVerifyList();
+}
+function staffViewPatients() {
+  const html = users.filter(u => u.role === 'patient').map(u =>
+    `<li>
+      <div>
+        <strong>${u.fullname}</strong> <div class="small">${u.contact || '—'}</div>
+      </div>
+      <div class="actions"><button class="btn" onclick="viewPatientProfile('${u.username}')">View</button></div>
+    </li>`
+  ).join('');
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Patient Profiles</h2>
+    <input id="searchBox" placeholder="Search patient name..." oninput="filterList()" style="margin-bottom:8px" autocomplete="off"/>
+    <ul class="list">${html || '<li>No patients</li>'}</ul>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="staffHome()">Back</button></div></div>`;
+}
+function staffViewDoctors() {
+  const html = users.filter(u => u.role === 'doctor').map(u =>
+    `<li>
+      <div>
+        <strong>${u.fullname}</strong>
+      </div>
+      <div class="actions"><button class="btn" onclick="viewDoctorProfile('${u.username}')">View</button></div>
+    </li>`
+  ).join('');
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>Doctor Profiles</h2>
+    <input id="searchBox" placeholder="Search doctor name..." oninput="filterList()" style="margin-bottom:8px" autocomplete="off"/>
+    <ul class="list">${html || '<li>No doctors</li>'}</ul>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="staffHome()">Back</button></div></div>`;
+}
+function viewDoctorProfile(username) {
+  const u = users.find(x => x.username === username);
+  if (!u) return showToast('Not found');
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>${u.fullname}</h2>
+    ${u.profilePicture ? `<div style="text-align:center;margin-bottom:16px;"><img src="${u.profilePicture}" alt="Profile Picture" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #1a5ad7;"/></div>` : ''}
+    <p><strong>Username:</strong> ${u.username}</p>
+    <p><strong>Role:</strong> Doctor</p>
+    <p><strong>License No.:</strong> ${u.license || '—'}</p>
+    <p><strong>Address:</strong> ${u.address || '—'}</p>
+    <p><strong>Position:</strong> ${u.position || '—'}</p>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="staffHome()">Back</button></div></div>`;
+}
+function viewPatientProfile(username) {
+  const u = users.find(x => x.username === username);
+  if (!u) return showToast('Not found');
+  const age = u.dob ? ageFromDob(u.dob) : '';
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>${u.fullname}</h2>
+    ${u.profilePicture ? `<div style="text-align:center;margin-bottom:16px;"><img src="${u.profilePicture}" alt="Profile Picture" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #1a5ad7;"/></div>` : ''}
+    <p><strong>Surname:</strong> ${u.surname || '—'}</p>
+    <p><strong>First Name:</strong> ${u.first || '—'}</p>
+    <p><strong>Middle Name:</strong> ${u.middle || '—'}</p>
+    <p><strong>Email:</strong> ${u.email || "—"}</p>
+    <p><strong>Contact:</strong> ${u.contact || "—"}</p>
+    <p><strong>Address:</strong> ${u.address || "—"}</p>
+    <p><strong>Place of Birth:</strong> ${u.placeOfBirth || "—"}</p>
+    <p><strong>Religion:</strong> ${u.religion || "—"}</p>
+    <p><strong>Civil Status:</strong> ${u.civilStatus || "—"}</p>
+    <p><strong>Spouse Name:</strong> ${u.spouseName || "—"}</p>
+    <p><strong>Father's Name:</strong> ${u.fatherName || "—"}</p>
+    <p><strong>Mother's Name:</strong> ${u.motherName || "—"}</p>
+    <p><strong>DOB:</strong> ${u.dob ? `${u.dob.y}-${String(u.dob.m).padStart(2,'0')}-${String(u.dob.d).padStart(2,'0')}` : '—'} ${age ? `(Age ${age})` : ''}</p>
+    <p><strong>Gender:</strong> ${u.gender || "—"}</p>
+    <p><strong>Blood Type:</strong> ${u.bloodType || "—"}</p>
+    <p><strong>Allergies:</strong> ${u.allergies || "—"}</p>
+    <p><strong>Medical History:</strong> ${u.medHistory || "—"}</p>
+    <p><strong>Emergency Contact:</strong> ${u.emergency ? u.emergency.name + ' – ' + u.emergency.phone : '—'}</p>
+    <p><strong>Occupation:</strong> ${u.occupation || '—'}</p>
+    <p><strong>Height:</strong> ${u.height || '—'} cm</p>
+    <p><strong>Weight:</strong> ${u.weight || '—'} kg</p>
+    <p><strong>Pulse:</strong> ${u.pulse || '—'} bpm</p>
+    <p><strong>Blood Pressure:</strong> ${u.bp || '—'}</p>
+    <p><strong>Temperature:</strong> ${u.temp || '—'} °C</p>
+    <p><strong>Respiratory Rate:</strong> ${u.rr || '—'} breaths/min</p>
+    <p><strong>Smoking Status:</strong> ${u.smoking || '—'}</p>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="${currentUser.role === 'doctor' ? 'doctorViewPatients()' : 'staffViewPatients()'}">Back</button></div>`;
+}
+function viewStaffProfile(username) {
+  const u = users.find(x => x.username === username);
+  if (!u) return showToast('Not found');
+  main().innerHTML = `${renderHeader()}<div class="card"><h2>${u.fullname}</h2>
+    ${u.profilePicture ? `<div style="text-align:center;margin-bottom:16px;"><img src="${u.profilePicture}" alt="Profile Picture" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #1a5ad7;"/></div>` : ''}
+    <p><strong>Username:</strong> ${u.username}</p>
+    <p><strong>Role:</strong> Nurse Assistant</p>
+    <p><strong>Staff I.D.:</strong> ${u.license || '—'}</p>
+    <p><strong>Email:</strong> ${u.email || '—'}</p>
+    <p><strong>Address:</strong> ${u.address || '—'}</p>
+    <p><strong>Position:</strong> ${u.position || '—'}</p>
+    <div style="display:flex;gap:8px"><button class="btn muted" onclick="staffHome()">Back</button></div></div>`;
+}
+function openPrescription(id) {
+  const idx = prescriptions.findIndex(p => p._id === id);
+  if (idx === -1) return;
+  const p = prescriptions[idx];
+  const progress = Math.min(100, Math.round((p.doses.length / p.requiredDoses) * 100));
+  const progressBar = `<div style="background:#eef3ff;border-radius:8px;overflow:hidden;height:16px;margin:8px 0;">
+    <div style="background:#2d7ff9;width:${progress}%;height:100%;transition:width .3s"></div>
+  </div>
+  <div class="small">${progress}% complete (${p.doses.length} of ${p.requiredDoses})</div>`;
+  const dosesList = p.doses.length ? `<ul class="list">${p.doses.map(d => `<li>${d.time}</li>`).join('')}</ul>` : `<div class="small">No doses logged</div>`;
+  const body = `<p><strong>Patient:</strong> ${p.patient}</p>
+    <p><strong>Doctor:</strong> ${p.doctor}</p>
+    <p><strong>Medicine:</strong> ${p.medicine}</p>
+    <p><strong>Dosage:</strong> ${p.dosage}</p>
+    <p><strong>Frequency/day:</strong> ${p.frequencyPerDay} • <strong>Days:</strong> ${p.days} • <strong>Required doses:</strong> ${p.requiredDoses}</p>
+    <p><strong>Notes:</strong> ${p.notes || '—'}</p>
+    <p><strong>Date:</strong> ${p.date}</p>
+    <p><strong>Status:</strong> <span class="tag">${p.status}</span></p>
+    <h4>Dose Log (${p.doses.length})</h4>
+    ${progressBar}
+    ${dosesList}`;
+  let actions = '';
+  if (currentUser.role === 'patient' && currentUser.fullname === p.patient) {
+    actions += `<button class="btn" onclick="logDose(${idx}); closeModal();">Log Dose (I took it)</button> `;
+    actions += `<button class="btn" onclick="setReminder(${idx}); closeModal();">Set Reminder</button> `;
+  }
+  if (currentUser.role === 'staff') {
+    if (p.status === 'Pending') actions += `<button class="btn" onclick="setPrescriptionStatus(${idx},'Verified'); closeModal();">Verify Prescription</button> `;
+    if (p.doses.length >= p.requiredDoses && p.status !== 'Completed') actions += `<button class="btn" onclick="confirmCompletion(${idx}); closeModal();">Confirm Completion</button> `;
+  }
+  actions += `<button class="btn muted" onclick="closeModal()">Close</button>`;
+  showModal(body, actions);
+}
+async function logDose(prescriptionId) {
+  const doseData = { time: formatTimeStamp(new Date()) };
+
+  // For demo, update local prescription
+  const prescription = prescriptions.find(p => p._id === prescriptionId);
+  if (prescription) {
+    prescription.doses.push(doseData);
+    if (prescription.doses.length === 1 && prescription.status === 'Verified') {
+      prescription.status = 'Ongoing';
+    }
+    saveData();
+    showToast('Dose logged offline.');
+    showMyPrescriptions();
+  } else {
+    showToast('Prescription not found');
+  }
+}
+function setReminder(idx) {
+  const p = prescriptions[idx];
+  if (Notification.permission !== "granted") {
+    Notification.requestPermission();
+  }
+  const nextDoseTime = prompt('Enter next dose time (HH:MM, 24h):', '08:00');
+  if (!nextDoseTime) { showToast('Reminder cancelled.'); return; }
+  const [h, m] = nextDoseTime.split(':').map(Number);
+  const now = new Date(), notifyTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+  if (notifyTime < now) notifyTime.setDate(notifyTime.getDate() + 1); // Tomorrow
+  const ms = notifyTime - now;
+  setTimeout(() => {
+    if (Notification.permission === "granted") {
+      new Notification(`Time to take your medicine: ${p.medicine}`);
+    } else {
+      alert(`Time to take your medicine: ${p.medicine}`);
+    }
+  }, ms);
+  showToast('Reminder set for ' + notifyTime.toLocaleTimeString());
+}
+function logout() {
+  showLogoutModal();
+}
+
+function showLogoutModal() {
+  document.getElementById('modalContent').innerHTML = '<h3>Logout Confirmation</h3><p>Are you sure you want to logout?</p>';
+  document.getElementById('modalActions').innerHTML = `
+    <button class="btn" onclick="confirmLogout()">Yes</button>
+    <button class="btn muted" onclick="closeModal()">No</button>
+  `;
+  document.getElementById('modal').style.display = 'flex';
+  document.getElementById('modal').setAttribute('aria-hidden', 'false');
+}
+
+function confirmLogout() {
+  currentUser = null;
+  closeModal();
+  showLogin();
+}
+
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
+  document.getElementById('modal').setAttribute('aria-hidden', 'true');
+}
+
+
+
+
+
+
+
+// Push Notification Functions
+let swRegistration = null;
+
+// Register service worker
+async function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    try {
+      swRegistration = await navigator.serviceWorker.register('sw.js', { scope: '/' });
+      console.log('Service Worker registered successfully:', swRegistration);
+
+      // Handle updates
+      swRegistration.addEventListener('updatefound', () => {
+        const newWorker = swRegistration.installing;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showToast('App updated! Refresh to use new version.');
+          }
+        });
+      });
+
+      return swRegistration;
+    } catch (error) {
+      console.error('Service Worker registration failed:', error);
+      showToast('Service Worker registration failed. Push notifications may not work.');
+    }
+  }
+}
+
+// Request notification permission
+async function requestNotificationPermission() {
+  if (!('Notification' in window)) {
+    showToast('This browser does not support notifications');
+    return false;
+  }
+
+  if (Notification.permission === 'granted') {
+    return true;
+  }
+
+  if (Notification.permission === 'denied') {
+    showToast('Notification permission was denied. Please enable it in browser settings.');
+    return false;
+  }
+
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === 'granted') {
+      showToast('Notifications enabled!');
+      return true;
+    } else {
+      showToast('Notification permission denied');
+      return false;
+    }
+  } catch (error) {
+    console.error('Error requesting notification permission:', error);
+    return false;
+  }
+}
+
+// Subscribe to push notifications (simulated for frontend-only)
+async function subscribeToPushNotifications() {
+  if (!swRegistration) {
+    showToast('Service Worker not registered');
+    return false;
+  }
+
+  try {
+    // For frontend-only, we'll simulate push subscription
+    // In a real implementation, this would call the backend
+    const subscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/simulated-endpoint',
+      keys: {
+        p256dh: 'simulated-p256dh-key',
+        auth: 'simulated-auth-key'
+      }
+    };
+
+    // Store subscription locally
+    localStorage.setItem('ebmc_push_subscription', JSON.stringify(subscription));
+
+    // Send subscription to backend (when available)
+    if (typeof fetch !== 'undefined') {
+      try {
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            subscription: subscription,
+            user_id: currentUser ? currentUser.id : 1
+          })
+        });
+      } catch (e) {
+        console.log('Backend not available, subscription stored locally');
+      }
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Error subscribing to push notifications:', error);
+    return false;
+  }
+}
+
+// Send local push notification (for testing)
+function sendLocalPushNotification(title, body, icon = '/logo ebmc.png') {
+  if (swRegistration && swRegistration.active) {
+    // Send message to service worker to show notification
+    swRegistration.active.postMessage({
+      type: 'SHOW_NOTIFICATION',
+      title: title,
+      body: body,
+      icon: icon
+    });
+  } else {
+    // Fallback to regular notification
+    if (Notification.permission === 'granted') {
+      new Notification(title, {
+        body: body,
+        icon: icon
+      });
+    } else {
+      showToast(`${title}: ${body}`);
+    }
+  }
+}
+
+// Test push notification function
+function testPushNotification() {
+  sendLocalPushNotification(
+    'Test Notification',
+    'This is a test push notification from EBMC system!',
+    '/logo ebmc.png'
+  );
+  showToast('Test notification sent!');
+}
+
+// Initialize push notifications
+async function initPushNotifications() {
+  await registerServiceWorker();
+  const permissionGranted = await requestNotificationPermission();
+  if (permissionGranted) {
+    await subscribeToPush();
+
+    // Handle incoming FCM messages (when app is in foreground)
+    if (window.onMessage && window.firebaseMessaging) {
+      window.onMessage(window.firebaseMessaging, (payload) => {
+        console.log('FCM message received:', payload);
+        const { title, body } = payload.notification;
+        showToast(`${title}: ${body}`);
+
+        // Refresh data if needed
+        if (currentUser) {
+          loadNotifications();
+        }
+      });
+    }
+  }
+}
+
+// Enhanced reminder function with push notifications
+function setReminder(idx) {
+  const p = prescriptions[idx];
+  if (!p) return;
+
+  const nextDoseTime = prompt('Enter next dose time (HH:MM, 24h):', '08:00');
+  if (!nextDoseTime) {
+    showToast('Reminder cancelled.');
+    return;
+  }
+
+  const [h, m] = nextDoseTime.split(':').map(Number);
+  if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    showToast('Invalid time format. Use HH:MM (24h)');
+    return;
+  }
+
+  const now = new Date();
+  const notifyTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+
+  if (notifyTime < now) {
+    notifyTime.setDate(notifyTime.getDate() + 1); // Tomorrow
+  }
+
+  const ms = notifyTime - now;
+
+  setTimeout(() => {
+    const notificationTitle = `Medicine Reminder: ${p.medicine}`;
+    const notificationBody = `Time to take your ${p.dosage} of ${p.medicine}`;
+
+    if ('serviceWorker' in navigator && swRegistration) {
+      // Use push notification
+      sendLocalPushNotification(notificationTitle, notificationBody);
+    } else if (Notification.permission === "granted") {
+      // Fallback to regular notification
+      new Notification(notificationTitle, {
+        body: notificationBody,
+        icon: '/logo ebmc.png'
+      });
+    } else {
+      // Fallback to alert
+      alert(notificationTitle + '\n' + notificationBody);
+    }
+  }, ms);
+
+  showToast(`Reminder set for ${notifyTime.toLocaleTimeString()}`);
+}
+
+// Enhanced logDose function with notifications
+function logDose(idx) {
+  const p = prescriptions[idx];
+  if (currentUser.role !== 'patient' || currentUser.fullname !== p.patient) {
+    showToast('Only the patient can log doses for this prescription.');
+    return;
+  }
+
+  showSpinner();
+  setTimeout(() => {
+    const stamp = formatTimeStamp(new Date());
+    p.doses.push({ time: stamp });
+    if (p.doses.length === 1 && p.status === 'Verified') p.status = 'Ongoing';
+    saveData();
+
+    // Send notification about dose logging
+    if ('serviceWorker' in navigator && swRegistration) {
+      sendLocalPushNotification(
+        'Dose Logged Successfully',
+        `You logged a dose of ${p.medicine} at ${stamp}`,
+        '/logo ebmc.png'
+      );
+    }
+
+    hideSpinner();
+    showToast('Dose logged: ' + stamp + '\nLogged doses: ' + p.doses.length + ' / ' + p.requiredDoses);
+
+    // Check if prescription is complete
+    if (p.doses.length >= p.requiredDoses && p.status !== 'Completed') {
+      setTimeout(() => {
+        if ('serviceWorker' in navigator && swRegistration) {
+          sendLocalPushNotification(
+            'Prescription Complete!',
+            `Congratulations! You have completed taking ${p.medicine}`,
+            '/logo ebmc.png'
+          );
+        }
+      }, 1000);
+    }
+
+    showMyPrescriptions();
+  }, 700);
+}
+
+// Load saved data and ensure the app loads the default landing page
+loadData();
+showSplash();
+
+// Initialize offline/online detection
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+
+// Initialize push notifications and offline features when page loads
+document.addEventListener('DOMContentLoaded', async () => {
+  // Initialize push notifications
+  initPushNotifications();
+
+  // Load initial data
+  await loadInitialData();
+
+  // Update connection status
+  updateOnlineStatus();
+});
+</script>
+</body>
+</html>
